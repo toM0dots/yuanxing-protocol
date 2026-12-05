@@ -7,9 +7,9 @@ function shoot(a,d,id='load'){a.unit.x=0;a.unit.y=d;a.unit.altitude=0;const t=a.
 function train(a){for(const d of [120,210,310,410])shoot(a,d);assert.equal(a.tow.summary().train,4);a.tow.calibrate();assert(a.tow.summary().proposed&&!a.tow.summary().installed);a.tow.calibrate();assert(a.tow.summary().installed);}
 // The fit uses recorded misses, with held-out throws excluded from its IDs.
 {
- const a=fixture();train(a);const model=JSON.stringify(a.tow.summary().model),trainIds=a.tow.summary().model.ids;
+ const a=fixture();train(a);assert(!a.things.getFlag('towLessonReadout'),'installing alone does not name the lesson');const model=JSON.stringify(a.tow.summary().model),trainIds=a.tow.summary().model.ids;
  for(const d of [165,275,355]){shoot(a,d);assert.equal(a.tow.state.mode,'attached');a.tow.detach();}
- const s=a.tow.summary();assert.equal(s.test,3);assert(s.after<s.before*.05);assert.equal(JSON.stringify(s.model),model);assert(s.rows.filter(r=>r.role==='test').every(r=>!trainIds.includes(r.id)));a.things.save();const restored=Things.create({placements:[target()],storage:a.storage});assert.deepEqual(Tow.create(restored).summary().model,s.model);console.log({calibrationBefore:s.before,heldOutAfter:s.after,train:s.train,test:s.test});
+ const s=a.tow.summary();assert(a.things.getFlag('towLessonReadout'));const diary=require('../dist/exo-diary.js');assert.match(diary.towLesson(s),/线性拟合/);assert.match(diary.towLesson(s),/留出数据/);assert(!diary.towLesson({...s,test:0}).includes('训练数据'));assert.equal(s.test,3);assert(s.after<s.before*.05);assert.equal(JSON.stringify(s.model),model);assert(s.rows.filter(r=>r.role==='test').every(r=>!trainIds.includes(r.id)));a.things.save();const restored=Things.create({placements:[target()],storage:a.storage});assert.deepEqual(Tow.create(restored).summary().model,s.model);assert(restored.getFlag('towLessonReadout'));console.log({calibrationBefore:s.before,heldOutAfter:s.after,train:s.train,test:s.test});
 }
 // W1: mass limit, spring motion, swept obstacle stop, and downhill tipping.
 {

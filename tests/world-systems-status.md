@@ -35,3 +35,8 @@ Render additions remain instanced, with no new real-time lights: the depot uses 
 A repeated comparison at the identical crash-site pose and resolution measured M3 at 7.8–8.2 FPS and the unchanged v109 baseline at 7.1–8.1 FPS (after its first warm-up window), with both near 9 ms CPU / 28–31 ms GPU. The earlier 12–14 FPS measurements are not directly comparable to this later session; host/browser conditions varied. This comparison does not demonstrate an M3 frame-rate regression, but both versions remain far below the target. Evidence: `m3-crash.json` and `baseline-repeat-crash.json` in the local evidence folder.
 
 The explicit `?playtest=systems110` link starts at the depot after EP09, keeps a separately prefixed save, and leaves the story save untouched. Normal links retain the story and the EP09 access gate. M4–M7 remain behind the requested player playtest gate.
+
+
+## v111 playtest preparation
+
+The optional Low preset and usability/save improvements passed the 37 local game/render suites (including reruns of three updated legacy assertions). Historical measurements above describe earlier releases, which did not offer a Low setting. Current work intentionally gives that trade-off to the player; Standard remains available. See README and playtest-v111.md for the current scope and measurement limitations. Three unaided human sessions are pending. No M4–M7 systems were added.

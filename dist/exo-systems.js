@@ -88,6 +88,6 @@ const ExoSystems=(()=>{
  function towRelease(unit,world){if(!available)return;return tow.release(point(unit,world));}
  function towCalibrate(){if(available&&tow.enabled)return tow.calibrate();}
  function towHUD(){const s=tow.summary(),t=things.get(tow.state.targetId||tow.state.aim?.id),mode=tow.state.mode;if(mode==='aiming')return t?t.name+' · '+(tow.state.aim.distance/18).toFixed(1)+' m':'转动视角，寻找带吊环的物件';if(mode==='throwing')return '挂钩飞出…';if(mode==='attached')return t?.mass>40&&!tow.state.braced&&!tow.state.wrap&&!t.anchor?'太重了 · 按 R 撑稳':'按住收索 · 轻按松开';if(s.installed)return s.test?'新试投 '+s.test+' 次 · 偏差 '+(s.after/18).toFixed(2)+' m（此前 '+(s.before/18).toFixed(1)+' m）':'换个距离试投，检验修正';return s.train?'已记录 '+s.train+' 次 · 换远近距离试试':'按住瞄准 · 松开发射';}
- addEventListener('pagehide',()=>things.save());
+ addEventListener('pagehide',()=>{if(typeof ExoSaveBackup==='undefined'||!ExoSaveBackup.importing&&!ExoSaveBackup.blocked)things.save();});
  return {things,carry,rules,tow,towBegin,towRelease,towCalibrate,towHUD,get bracing(){return bracing;},toggleBrace(){bracing=!bracing;return bracing;},signals,stats,act,collide,constrainCamera,objective,get time(){return time;},get available(){return available;},context,point,interaction,batteryAction,announce,update};
 })();

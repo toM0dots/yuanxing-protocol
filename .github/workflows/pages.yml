@@ -9,7 +9,19 @@ concurrency:
   group: github-pages
   cancel-in-progress: false
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the game
+        uses: actions/checkout@v6
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run game and render-budget tests
+        run: node tools/test.mjs
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read

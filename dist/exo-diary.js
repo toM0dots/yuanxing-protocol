@@ -29,7 +29,7 @@ const ExoDiary=(()=>{
  function index(cases,entries,threads,warning=''){
   const extra=entries.filter(e=>!e.structure&&e.kind!=='power'&&e.kind!=='depth'),latest=cases.find(c=>c.evidence.length),e=latest?.evidence[0],p=clue(e);
   const left=page(`<div class="diary-stamp">ECHO–9<br>EV–04 / PERSONAL</div><h1>残页日记</h1><p class="diary-subtitle">坠落之后，沿途所见。</p><p class="diary-hand">烧掉的页角已经找不回来了。<br>从还能看见的地方，接着记。</p><h2 class="diary-section">去过的地方</h2>${cases.length?`<ol class="diary-places">${cases.map((c,i)=>`<li>${button(c.name,`Exo.openSiteStory('${esc(c.id)}')`)}<span>${String(i+3).padStart(2,'0')}</span></li>`).join('')}</ol>`:'<p class="diary-blank">还没有写下地点。<br>靠近留下的物件，看看能不能打开、转动，或听到些什么。</p>'}`);
-  const right=page(`${sketch(p?.kind||'case',p?.object||'随身物件 / 草图')}<div class="diary-tape" aria-hidden="true"></div><h2>${e?'记住这个细节':'先看，再记'}</h2><p>${e?esc(p?.observation||e.body):'一只没有回位的手轮、一格被取走的幼苗、货厢里多出来的座椅。它们不一定会说话，但都留下了痕迹。'}</p>${e?read(e):''}<p class="diary-margin">${threads.some(t=>t.findings.length)?'有些发现似乎连在一起。我把它们夹在后面，留着对照。':'还不知道的事，暂时留白。'}</p>${button('翻看夹页 →','Exo.diaryConnections()')}${extra.length?`<details class="diary-fold"><summary>旅途中的散页 · ${extra.length}</summary>${entryList(extra)}</details>`:''}${warning?`<p class="diary-save-warning" role="status">${esc(warning)}</p>`:''}`,'right','夹在封面后的纸',2);
+  const right=page(`${sketch(p?.kind||'case',p?.object||'随身物件 / 草图')}<div class="diary-tape" aria-hidden="true"></div><h2>${e?'记住这个细节':'先看，再记'}</h2><p>${e?esc(p?.observation||e.body):'一只没有回位的手轮、一格被取走的幼苗、货厢里多出来的座椅。它们不一定会说话，但都留下了痕迹。'}</p>${e?read(e):''}<p class="diary-margin">${threads.some(t=>t.findings.length)?'有些发现似乎连在一起。我把它们夹在后面，留着对照。':'还不知道的事，暂时留白。'}</p>${button('翻看夹页 →','Exo.diaryConnections()')}${typeof ExoSystems!=='undefined'&&ExoSystems.things.getFlag('towLessonReadout')?button('夹页 · 挂钩为什么不再偏了？','Exo.towDiary()'):''}${extra.length?`<details class="diary-fold"><summary>旅途中的散页 · ${extra.length}</summary>${entryList(extra)}</details>`:''}${warning?`<p class="diary-save-warning" role="status">${esc(warning)}</p>`:''}`,'right','夹在封面后的纸',2);
   return book(left,right);
  }
  function lead(c){const l=c.crossLead;if(!l)return '<p class="diary-margin">没有答案的地方，先留一个问号。</p>';return `<aside class="diary-margin"><p>这件事还牵着另一处地方。</p><p>${esc(l.detail)}</p>${button(l.kind==='compare'?'翻到那一页':'在地图上找一找 ↗',l.kind==='compare'?`Exo.openSiteStory('${esc(l.siteId)}')`:`Exo.followEvidence('${esc(l.siteId)}',-1)`)}${l.sourceId?button('线索出自这件物品',`Exo.readRecord('${esc(l.sourceId)}')`):''}</aside>`;}
@@ -44,6 +44,13 @@ const ExoDiary=(()=>{
   return book(left,right);
  }
  function connections(threads){const found=threads.filter(t=>t.findings.length),columns=[[],[]];found.forEach((t,i)=>columns[i%2].push(`<section class="diary-connection"><h2>${esc(t.title)}</h2>${t.primary.map(e=>`<p>${esc(e.meaning)}</p><small class="diary-citation">${e.confidence==='hypothesis'?'尚待核实 · ':''}${esc(e.location||'沿途')} ${read(e)}</small>`).join('')}${t.additional.length?`<details class="diary-fold"><summary>另外几页也提到过</summary>${entryList(t.additional)}</details>`:''}</section>`));return book(page(`<h1>散落的线头</h1><p class="diary-hand">把已经看见的放在一起。<br>连不上的地方，先别接上。</p>${columns[0].join('')||'<p class="diary-blank">还没有可以对照的发现。</p>'}`,'left','夹页 / 彼此呼应'),page(`${columns[1].join('')||sketch('map','未完成的路线')}<p class="diary-margin">空白仍是空白。灯亮着，不代表道路已安全；听见回应，也还不知道是谁。</p>`,'right','仍有缺页',2),'connections');}
- return {frame,index,site,entry,connections,sketch};
+ function towLesson(s){
+  const tested=s.installed&&s.test>0;if(!tested)return book(page('<h1>还没有写下这一页</h1><p>先装入修正，再换个距离试投。</p>'),page(sketch('case','牵引卷索'),'right'));
+  const metres=n=>Number.isFinite(n)?(n/18).toFixed(2):'—';
+  const left=page(`<h1>挂钩为什么不再偏了？</h1>${sketch('map','距离越远，原来的偏差越大')}<p class="diary-hand">不是我突然投得更准了。<br>是 AEGIS 学会了替这只旧卷索补上偏差。</p><p>我换着远近投了 ${s.train} 次。挂钩总往同一侧偏，越远越明显。</p>${button('← 返回日记',"Exo.journal('records')")}`,'left','备件库 / 随手记下');
+  const right=page(`<h2>先找规律，再换个地方试</h2><p>AEGIS 用先前的落点做<strong>训练数据</strong>，把距离和偏差的关系拟合成直线，再用它算出补偿量。这叫<strong>线性拟合</strong>。</p><p>装入修正后，我又投了 ${s.test} 次。这些落点是<strong>留出数据（独立测试）</strong>，没有拿去修改那条线。</p><p class="diary-margin">原先 ${s.train} 次的偏差约 ${metres(s.before)} m；修正后，新试投的偏差约 ${metres(s.after)} m。这里记的是均方根误差，两组距离不同，还要继续多试几个位置。</p><p>能解释旧落点，不代表陌生距离也一定准。先学，再用没见过的数据检验——这一次，我自己做了一遍。</p>`,'right','装入修正之后',2);
+  return book(left,right);
+ }
+ return {frame,index,site,entry,connections,sketch,towLesson};
 })();
 if(typeof module!=='undefined')module.exports=ExoDiary;

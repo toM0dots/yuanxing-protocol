@@ -4,7 +4,21 @@
 
 A science-fiction exploration game with AI learning missions. Anyone can play from the link; no account or invitation is needed.
 
-This repository contains the complete static game release **v110** (`20261123-systems110e`), including its models, textures, fonts and bundled asset attribution files.
+This repository contains the complete static game release **v111** (`20261204-playability111c`), including its models, textures, fonts and bundled asset attribution files.
+
+## Playability and three-player test in v111
+
+[Open the playtest guide](https://tom0dots.github.io/yuanxing-protocol/playtest.html?v=20261204-playability111c). It links to a fresh cockpit opening and a post-EP09 depot session. Each uses separate browser storage; neither replaces the normal journey or the older `systems110` test. No sign-in or participant email is required. Settings → 试玩反馈 downloads a local JSON report with timings, milestones, approximate route positions, graphics/FPS samples and optional comments. Nothing is uploaded automatically. Reports contain no raw saves or account identifiers.
+
+**Three independent human sessions are still pending. M4–M7 remain gated.** Follow [the facilitator brief](tests/playtest-v111.md), let each person play without help, and collect both reports from each player. Browser QA and automated tests do not count as those sessions.
+
+Players can now choose Standard or Low in Settings, including before starting. Low disables dynamic shadows and the depth pre-pass, reduces terrain/view range, and thins/fades distant ground vegetation. Nearby tree meshes, materials, gameplay collisions and interaction ranges are unchanged. Standard remains the default; the selection persists. At the same woodland pose, submitted work fell from 190 draws / 567,295 triangles to 99 draws / 271,669 triangles. These are workload counts, not a whole-game 30 FPS claim. The December 4 Intel Iris Plus measurements were affected by competing CPU/GPU workloads; earlier and later frame-rate samples are not a controlled speedup comparison.
+
+The hatch view now faces the lamp, and the escape instruction contracts after movement. E takes a maintenance-pack battery in the world; full racks still refuse without consuming it. Locked equipment disappears from the HUD and control guide; battery and tow controls appear when relevant. The worn diary gains a calibration page only after installing the fitted correction and trying a held-out throw.
+
+Settings → 存档备份 exports all 18 known current/legacy game storage entries (including Things, migration flags, survey, story, calibration and preferences). Import validates the file, previews it and asks the player to explicitly replace the current save. A write-ahead journal rolls back interrupted or failed imports before game state loads. Unrelated Academy/site data and playtest reports are excluded. Download a backup before clearing browser data or moving to another browser.
+
+Run `node tools/test.mjs` for all game and render-budget suites. GitHub Pages now depends on that same Node test job, so a failed test prevents publication. The renderer, woodland, hardware-shadow, terrain-LOD, weapon/monster VFX and startup suites from `game_source` are included here.
 
 ## Physical world systems in v110
 

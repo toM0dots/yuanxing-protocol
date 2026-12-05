@@ -14,7 +14,7 @@ function harness(saved=new Map()){
   }
   nodes.set('app',element('app'));nodes.set('modal',element('modal'));
   const doc={getElementById:id=>nodes.get(id)||null,querySelector:s=>s[0]==='#'?nodes.get(s.slice(1))||null:null,querySelectorAll:()=>[],addEventListener:(n,f)=>docEvents[n]=f,body:element('body'),createElement:element,hidden:false};
-  const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+  const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
   const scope={console,document:doc,window:{scrollTo(){},devicePixelRatio:1,localStorage},modal(title,html){nodes.get('modal').innerHTML=html;nodes.get('modal').open=true;},closeModal(){nodes.get('modal').open=false;},localStorage,matchMedia:()=>({matches:false}),Image:class{complete=true;naturalWidth=512;naturalHeight=640},performance:{now:()=>now},requestAnimationFrame:f=>{frames.set(++next,f);return next;},cancelAnimationFrame:i=>frames.delete(i),setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},addEventListener:(n,f)=>events[n]=f,location:{hostname:'localhost',search:''},URLSearchParams};
   vm.createContext(scope);
   const scripts=[...fs.readFileSync(path.join(dist,'index.html'),'utf8').matchAll(/<script(?: [^>]*?)? src="([^"?]+)(?:\?[^"]*)?"[^>]*>/g)].map(m=>m[1]);
@@ -28,6 +28,8 @@ function harness(saved=new Map()){
       source=source.replace(anchor,'return {__qa:{get unit(){return unit},get camera(){return camera},get fire(){return fireCourse},get terrain(){return terrain},get campaign(){return campaignState},get combat(){return combat},get journey(){return journey},observe:observeCampaign,sync:syncUpgrades},wildsMap,wildsExplore,wildsNavigate,campaign,startCampaign');
     }
     vm.runInContext(source,scope,{filename:file});
+    // Browsers expose window exports as globals; this VM has a separate window object.
+    if(file==='exo-armory.js')scope.ExoArmory=scope.window.ExoArmory;
   }
   const run=s=>vm.runInContext(s,scope);
   run('ExoScene.draw=()=>{};ExoGreenTrail.draw=()=>{};ExoFireControl.overlay=()=>{};ExoTerrainCourse.overlay=()=>{};ExoTrainingUI.overlay=()=>{};');

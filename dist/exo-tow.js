@@ -49,6 +49,7 @@ const ExoTow=(()=>{
    things.signal(hit?'hook-hit':'hook-miss',{id:shot.targetId,x:shot.landing.x,y:shot.landing.y,desired:shot.desired});
    if(hit){state.mode='attached';state.targetId=t.id;state.rest=dist(unit,t)+5;state.velocity={x:0,y:0};state.tip=null;say(installed?'挂住了；按住 X 收索，轻按 X 松开。':'挂住了，近处的偏差小一些；按住 X 收索。');}
    else{state.mode='idle';state.tip=null;say(installed?'落点已记入独立测试，调整方向再试。':fit(rows.filter(r=>r.role==='train'))?'落点够了，点击「拟合修正」。':'挂钩落偏了。换个距离再试，让 AEGIS 比较落点。');}
+   if(installed&&shot.targetId&&!things.getFlag('towLessonReadout')){things.flag('towLessonReadout',true);say('这次新试投没有参与拟合。校准的经过已经记进随身日记。');}
    state.shot=null;
   }
   function step(dt,ctx){

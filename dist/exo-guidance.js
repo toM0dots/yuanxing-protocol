@@ -26,7 +26,7 @@ const ExoGuidance=(()=>{
   const list=[],add=(kind,point,label,detail,priority,extra={})=>{const d=distance(u,point);if(d<=REACH&&clear(u,point,world))list.push({kind,id:point.id,point,label,detail,priority,d,...extra});};
   if(typeof ExoLampRepair!=='undefined')for(const lamp of ExoLampRepair.all()){
    const read=earned.includes(lamp.id),required=o?.id==='lamps'&&o.point&&distance(lamp,o.point)<5;
-   add('lamp',lamp,lamp.kind==='cache'?'检查'+lamp.name:'查看'+lamp.name,lamp.kind==='spare'?(read?'维护灯箱 · 记录已保存':'主线线索 · 灯箱旁有遗物'):lamp.kind==='cache'?'补给 · 应急电池':ExoLampRepair.level(lamp)?'已修复 · 灯仍亮着':'可检修 · 需要一块电池',required?1:lamp.kind==='spare'&&!read?2:lamp.kind==='cache'&&!ExoLampRepair.taken(lamp.id)?3:5,{lamp});
+   add('lamp',lamp,lamp.kind==='cache'?(ExoLampRepair.taken(lamp.id)?'查看空检修包':'取出应急电池'):'查看'+lamp.name,lamp.kind==='spare'?(read?'维护灯箱 · 记录已保存':'主线线索 · 灯箱旁有遗物'):lamp.kind==='cache'?'补给 · 应急电池':ExoLampRepair.level(lamp)?'已修复 · 灯仍亮着':'可检修 · 需要一块电池',required?1:lamp.kind==='spare'&&!read?2:lamp.kind==='cache'&&!ExoLampRepair.taken(lamp.id)?3:5,{lamp});
   }
   if(typeof ExoStoryRoute!=='undefined')for(const clue of ExoStoryRoute.detours)add('detour',clue,'查看'+clue.object,'支路发现 · 可以稍后再来',6,{clue});
   const station=typeof ExoTrainingGround!=='undefined'?ExoTrainingGround.near(u):null;

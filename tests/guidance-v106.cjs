@@ -26,7 +26,7 @@ for(const mode of ['ground','flight','teleport']){
 const cache=run('ExoLampRepair.caches.find(p=>p.id==="cache:crash-kit")');
 Object.assign(qa.unit,cache,{flight:null});qa.observe();
 assert.equal(run('Exo.interaction().id'),cache.id);run('Exo.interact()');
-assert.match(h.nodes.get('modal').innerHTML,/取出应急电池/);assert.equal(run('ExoLampRepair.summary().cells'),0,'inspection is not consumption');
+assert(!h.nodes.get('modal').open,'a maintenance pack is a direct world pickup');assert.equal(run('ExoLampRepair.summary().cells'),1,'E takes the battery once');
 run(`Exo.lampAction('${cache.id}','take')`);assert.equal(run('ExoLampRepair.summary().cells'),1);
 run(`Exo.lampAction('${cache.id}','take')`);assert.equal(run('ExoLampRepair.summary().cells'),1,'cache cannot duplicate cells');
 run('closeModal()');
