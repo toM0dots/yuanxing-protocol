@@ -1,0 +1,123 @@
+/* Keep the horizon readable through the damaged canopy. The corner of the
+   windscreen and the comms trace share an amber local / blue remote code. */
+#exo-field #exo-opening {
+  background:linear-gradient(0deg,#051422ec,transparent 58%),
+    radial-gradient(ellipse at 50% 40%,transparent 42%,#07253973 94%,#060c17ce);
+  overflow:hidden;
+}
+#exo-opening .opening-glass {
+  background:linear-gradient(107deg,transparent 35%,#b4d5ee18 35.08%,transparent 36.5%),
+    linear-gradient(117deg,#c8eafa14 8%,transparent 34%,transparent 69%,#d6e9de0e 70%,transparent 83%);
+  box-shadow:inset 0 0 95px 12px #06131f97;
+}
+#exo-opening .opening-glass i {
+  width:clamp(18px,4.5vw,86px);
+  background:linear-gradient(90deg,#06121fef 3%,#183446c9 11%,#21485aa1 65%,#152c3cbd 67%,#111c29 88%,#234c60 93%,#0b1824),
+    #243743 url('assets/ui/crash-v78/crashed-metal.webp') center / cover;
+  box-shadow:8px 0 20px #04182966,inset 2px 0 0 #face9263,inset -3px 0 0 #0b1321;
+}
+#exo-opening .opening-glass i:before {
+  content:"";position:absolute;inset:0 6px;
+  background:radial-gradient(circle at 37% 55%,#071119 0 2px,#78919f 2px 3px,transparent 4px) 0 0/100% 22%;
+}
+#exo-opening .rx-fracture {
+  position:absolute;top:0;left:13%;width:clamp(130px,27vw,480px);
+  color:#d4ecfb;stroke-width:.85;opacity:.36;filter:drop-shadow(1px 1px 1px #011524);
+}
+#exo-opening .opening-glass b,#exo-opening .opening-signal {
+  background:linear-gradient(90deg,#071620bf 73%,transparent);
+  padding:4px 22px 4px 7px;display:flex;gap:10px;align-items:center;
+  line-height:16px;border-left:2px solid #e2b377ba;letter-spacing:.13em;
+}
+#exo-opening .opening-glass b em {
+  height:10px;width:1px;transform:rotate(18deg);background:currentColor;
+}
+#exo-opening .opening-signal {
+  top:calc(var(--field-top) + 24px);color:#ffd8be;border-color:#fb9677;letter-spacing:.05em;gap:6px;
+}
+#exo-opening .opening-signal:before {
+  content:"";width:9px;height:9px;background:
+    linear-gradient(45deg,transparent 43%,currentColor 44% 56%,transparent 57%),
+    linear-gradient(-45deg,transparent 43%,currentColor 44% 56%,transparent 57%);
+}
+#exo-opening[data-stage=power] .opening-breath {
+  box-shadow:inset 0 0 100px 10px #5e271e68;
+}
+#exo-opening .rx-skip {
+  position:absolute;top:var(--field-top);right:calc(var(--field-right) + 64px);
+  min-height:42px;pointer-events:auto;cursor:pointer;padding:5px 15px;
+  border-radius:32px;border:1px solid #f1ebd580;color:#ffefcb;
+  background:#091d2ccc;box-shadow:0 2px 8px #020d1652;font-size:14px;
+}
+#exo-opening .rx-skip:hover {background:#21475c}
+#exo-field #exo-opening button:focus-visible {outline:3px solid #a8f6ff;outline-offset:3px}
+#exo-opening .opening-console:before {
+  background:radial-gradient(ellipse at center,#061825dd 15%,#071d318a 44%,transparent 73%);
+}
+#exo-field #exo-opening .opening-console:not(.opening-compact) p {margin-bottom:15px}
+#exo-opening .opening-console small {min-height:1.4em}
+#exo-opening .opening-switch svg {flex:none;color:inherit}
+#exo-opening .opening-switch span {flex:1;text-align:center}
+#exo-opening .opening-switch kbd {margin-left:0;min-width:23px;text-align:center}
+#exo-opening .opening-switch:active:not(:disabled) {transform:translateY(2px)}
+#exo-opening .rx-pair {
+  display:flex;align-items:center;justify-content:center;gap:26px;
+  margin:-3px auto 13px;width:min(100%,350px);
+}
+#exo-opening .rx-line {
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:center;
+  gap:9px;line-height:1;font-size:14px;color:#a5ecfb;
+}
+#exo-opening .rx-line span {flex:none;letter-spacing:.08em}
+#exo-opening .rx-local {color:#ffd797}
+#exo-opening .rx-line svg {width:103px;min-width:0;height:32px;overflow:visible}
+#exo-opening .rx-zero {opacity:.46;stroke-width:1}
+#exo-opening .rx-stroke {stroke-width:1.5;stroke-linejoin:round;filter:drop-shadow(0 0 3px currentColor)}
+#exo-opening .rx-fresh {animation:rx-strike .34s ease-out}
+@keyframes rx-strike {
+  0% {stroke-width:3.4;stroke:#fff}
+  100% {stroke-width:1.5;stroke:currentColor}
+}
+#exo-opening .rx-receive {
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  color:#beeff6;font-size:15px;letter-spacing:.1em;min-height:51px;
+}
+#exo-opening .rx-receive span {
+  height:8px;width:8px;border-radius:50%;box-shadow:0 0 12px currentColor;
+  background:currentColor;animation:rx-hold 1s ease-in-out alternate infinite;
+}
+@keyframes rx-hold {to{opacity:.48}}
+#exo-opening .opening-move kbd {color:#ffc983;font:600 1.1em var(--exo-data,monospace)}
+#exo-opening[data-stage=escape] .opening-glass {animation:rx-hatch .68s ease-in both}
+#exo-opening[data-stage=escape] .opening-glass i:first-child {animation:rx-left-strut .65s ease-in both}
+#exo-opening[data-stage=escape] .opening-glass i:nth-child(2) {animation:rx-right-strut .65s ease-in both}
+@keyframes rx-hatch {0%,15%{opacity:1}100%{opacity:0}}
+@keyframes rx-left-strut {0%,12%{transform:rotate(-16deg);opacity:1}100%{transform:translateX(-32vw) rotate(-25deg);opacity:0}}
+@keyframes rx-right-strut {0%,12%{transform:rotate(16deg);opacity:1}100%{transform:translateX(32vw) rotate(25deg);opacity:0}}
+@media(max-width:600px) {
+  #exo-opening .rx-pair {gap:12px}
+  #exo-opening .rx-line {gap:5px;font-size:13px}
+  #exo-opening .rx-fracture {left:22%}
+  #exo-opening .rx-skip {right:calc(var(--field-right) + 52px);padding:5px 10px;font-size:12px}
+  #exo-opening .opening-glass b,#exo-opening .opening-signal {padding-right:9px;font-size:11px}
+  #exo-opening .opening-move {font-size:14px;line-height:1.6;padding:6px 13px}
+}
+@media(max-height:560px) {
+  #exo-field #exo-opening .opening-console:not(.opening-compact) p {margin-bottom:8px;line-height:1.45}
+  #exo-opening .rx-pair {margin:-3px auto 6px}
+  #exo-opening .rx-line svg {height:27px}
+  #exo-opening .rx-receive {min-height:42px;font-size:14px}
+  #exo-opening .rx-skip {min-height:36px}
+  #exo-opening .opening-move {padding:6px 12px;font-size:13px}
+}
+@media(max-height:370px) {
+  #exo-field #exo-opening:not([data-stage=escape]) .opening-console {bottom:max(8px,env(safe-area-inset-bottom))}
+  #exo-opening .opening-glass b,#exo-opening .opening-signal {font-size:10px;padding:1px 5px}
+  #exo-opening .opening-signal {top:calc(var(--field-top) + 18px)}
+  #exo-field #exo-opening .opening-console h1 {font-size:20px}
+}
+@media(prefers-reduced-motion:reduce) {
+  #exo-field #exo-opening :is(.opening-glass,.opening-glass i,.opening-breath,.rx-fresh,.rx-receive span) {
+    animation:none;transition:none;
+  }
+}

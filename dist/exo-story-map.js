@@ -1,18 +1,68 @@
-/* The field map starts with the walk the player is actually taking. */
+/* Same terrain as the mini-map. Map pins select a route for inspection.
+   Only the explicit follow button can change the current destination. */
 const ExoStoryMap=(()=>{
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function choose(el,key){
+  const area=el.closest('.story-field-map');
+  for(const button of area.querySelectorAll('[data-trail]')){
+   button.setAttribute('aria-pressed',String(button.dataset.trail===key));
+  }
+  for(const item of area.querySelectorAll('[data-route-detail]'))item.hidden=item.dataset.routeDetail!==key;
+  for(const line of area.querySelectorAll('[data-route-line]'))line.classList.toggle('selected',line.dataset.routeLine===key);
+ }
  function panel(u,campaign){
   if(typeof ExoStoryRoute==='undefined')return '';
-  const S=ExoStoryRoute,o=campaign?.objective(),sx=x=>(x-1450)/5100*700,sy=y=>(y-5050)/5350*600;
+  const S=ExoStoryRoute,o=campaign?.objective();
+  if(!o)return '';
+  const sx=x=>(x-1430)/5330*700,sy=y=>(y-4910)/5630*680;
+  const pct=(p)=>`left:${sx(p.x)/7}%;top:${sy(p.y)/6.8}%`;
   const path=ps=>ps.map(p=>sx(p.x).toFixed(1)+','+sy(p.y).toFixed(1)).join(' ');
-  const active=o?.id==='crash'?0:o?.id==='route'?1:o?.id==='lamps'?2:['mother','captain'].includes(o?.id)?3:['refuge','stabilizer'].includes(o?.id)?4:['model','defense'].includes(o?.id)?5:6;
+  const active=o.id==='crash'?0:o.id==='route'?1:o.id==='lamps'?2:['mother','captain'].includes(o.id)?3:['refuge','stabilizer'].includes(o.id)?4:['model','defense'].includes(o.id)?5:6;
   const mapped=typeof ExoSurvey!=='undefined'&&ExoSurvey.known(8),knownStop=i=>mapped||i<=active;
-  const nearby=S.detours.map(p=>({...p,d:Math.hypot(u.x-p.x,u.y-p.y)})).sort((a,b)=>a.d-b.d);
-  const terrain=[];
-  for(const [x,y,rx,ry]of [[2100,8750,380,850],[3050,6250,640,830],[4160,7400,450,500],[5650,9400,530,350]])terrain.push(`<ellipse cx="${sx(x)}" cy="${sy(y)}" rx="${rx/5100*700}" ry="${ry/5350*600}" fill="#71917b12" stroke="#8d9c7b35" stroke-width="12"/>`);
-  const onMap=u.x>=1450&&u.x<=6550&&u.y>=5050&&u.y<=10400;
-  const labels=[[8,22],[12,23],[-85,-20],[-52,-10],[-112,34],[-120,30],[12,24]];
-  return `<section class="story-field-map"><div class="story-map-heading"><div><span class="campaign-kicker">K–09 / 随身路线图</span><h3>沿着青灯，走进故事</h3></div><span class="story-map-note">${mapped?'信标已复测这一带':'铅笔线是旧行路记录'}<br>想继续故事，随时标记当前任务</span></div><svg viewBox="0 0 700 600" role="img" aria-label="从迫降谷经断路、青灯林道、撤离休息点，到维修间与东侧接驳坪的故事路线；三条支路回到主路"><rect x="1" y="1" width="698" height="598" rx="8" fill="#12232b" stroke="#8f9c9166"/>${terrain.join('')}${S.paths.map(p=>`<polyline points="${path(p.points)}" fill="none" stroke="${p.kind==='side'?'#d2ad75':'#9cc9b0'}" stroke-width="${p.kind==='side'?2:4}" stroke-linecap="round" stroke-linejoin="round" ${p.kind==='side'?'stroke-dasharray="5 7"':''}/>`).join('')}${S.detours.map(p=>`<path d="M${sx(p.x)} ${sy(p.y)-6}l6 6-6 6-6-6z" fill="#d2ad75"/><title>${p.name} · 回到${p.returnTo}</title>`).join('')}${S.stops.map((p,i)=>`<g><circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${i===active?14:11}" fill="${i===active?'#cfb885':'#172e34'}" stroke="${i===active?'#f4e2ae':'#a6c7b2'}" stroke-width="2"/><text x="${sx(p.x)}" y="${sy(p.y)+4}" text-anchor="middle" fill="${i===active?'#14272b':'#d6ddd0'}" font-size="12">${i+1}</text><text x="${sx(p.x)+labels[i][0]}" y="${sy(p.y)+labels[i][1]}" fill="#ddd9c4" class="story-map-label" font-size="22">${knownStop(i)?p.name:'未走到的路'}</text></g>`).join('')}${o?.point?`<circle cx="${sx(o.x)}" cy="${sy(o.y)}" r="20" fill="none" stroke="#f3cf8c" stroke-dasharray="3 4"/>`:''}${onMap?`<circle cx="${sx(u.x)}" cy="${sy(u.y)}" r="6" fill="#fff7d9" stroke="#12232b" stroke-width="2"/>`:""}</svg><p class="story-map-legend">实线 · 青灯主路　虚线 · 琥珀支路　${onMap?"白点 · 你":"你在图外，可展开远方的旧图查看位置"}</p><ol class="story-route-order">${S.stops.map((p,i)=>`<li class="${i===active?'is-current':''}"><span>${i+1}</span><div><strong>${knownStop(i)?p.name:'前方 · 旧图待核实'}</strong><small>${knownStop(i)?p.note:'沿当前青灯继续，走到后再补记。'}</small></div></li>`).join('')}</ol><div class="story-side-paths"><h4>沿途可以绕去看看</h4><p>每条小路都有遗留物，也都有回到青灯的出口。探索不会跳过当前剧情。</p>${nearby.map(p=>`<button onclick="Exo.navigateDetour('${p.id}')"><strong>${p.name}</strong><small>绕行约 ${p.seconds} 秒 · 接回${p.returnTo}</small><span aria-hidden="true">↗</span></button>`).join('')}</div></section>`;
+  const onMap=u.x>=1430&&u.x<=6760&&u.y>=4910&&u.y<=10540;
+  const nav=ExoWorld.navigation(u);
+  const selected=S.detours.find(d=>d.id===nav?.target?.id)?.id||'main';
+  const choices=[{id:'main',name:'青灯主路'},...S.detours];
+  const tab=(p,pin=false)=>`<button class="${pin?'trail-pin':'trail-choice'}" data-trail="${p.id}"
+    aria-pressed="${selected===p.id}" aria-label="${p.name}" onclick="ExoStoryMap.choose(this,'${p.id}')"
+    ${pin?'style="'+pct(p)+'"':''}>${pin?'<i></i>':p.name}</button>`;
+  const route=S.route(u,o.point||S.start);
+  const detail=p=>{
+   const main=p.id==='main',leg=main?route:S.route(u,p);
+   const meters=leg&&Math.round(leg.reduce((sum,b,i)=>i?sum+Math.hypot(b.x-leg[i-1].x,b.y-leg[i-1].y):0,0)/18);
+   const unavailable=!main&&(o.id==='crash'||!leg);
+   const copy=main?o.instruction:unavailable?(o.id==='crash'?'先离开驾驶舱，再沿路探索。':'回到青灯主路附近，再选择这条支路。'):`绕行约 ${p.seconds} 秒，沿途可查看${p.object}，再接回${p.returnTo}。`;
+   return `<div class="route-detail" data-route-detail="${p.id}" ${p.id===selected?'':'hidden'}>
+     <h4>${esc(main?o.title:p.name)}${!main&&meters>0&&!unavailable?`<span>${meters} m</span>`:''}</h4>
+     <p>${esc(copy)}</p>
+     <button class="primary" ${unavailable?'disabled':''} onclick="${main?'Exo.trackCampaign()':`Exo.navigateDetour('${p.id}')`}">${main?esc(o.label):'沿支路导航'}</button>
+    </div>`;
+  };
+  return `<section class="story-field-map">
+    <div class="trail-atlas">
+      <div class="trail-plot">
+        <svg viewBox="0 0 700 680" role="img" aria-label="从迫降谷经青灯林道到维修间的实测地形与三条支路">
+          <image href="assets/ui/field-relief.png" x="${sx(0)}" y="${sy(0)}" width="${sx(20000)-sx(0)}" height="${sy(13330)-sy(0)}" preserveAspectRatio="none" opacity=".76"/>
+          ${S.paths.map(p=>`<polyline class="trail-base" points="${path(p.points)}"/><polyline data-route-line="${p.kind==='side'?p.id:'main'}" class="${p.kind==='side'?'branch':'road'} ${(p.kind==='side'?p.id:'main')===selected?'selected':''}" points="${path(p.points)}"/>`).join('')}
+          ${S.stops.map((p,i)=>`<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="10" fill="#133450" stroke="#fff6d4" stroke-width="4"/>`).join('')}
+          ${[[0,25,10],[1,33,28],[2,25,-8],[3,0,-26],[4,27,6],[5,-52,54],[6,16,14]].map(([i,dx,dy])=>knownStop(i)?`<text x="${sx(S.stops[i].x)+dx}" y="${sy(S.stops[i].y)+dy}">${S.stops[i].name}</text>`:'').join('')}
+          ${o.point?`<circle cx="${sx(o.point.x)}" cy="${sy(o.point.y)}" r="22" stroke="#ffdf88" stroke-width="5" fill="none" stroke-dasharray="6 4"/>`:''}
+        </svg>
+        ${S.detours.map(p=>tab(p,true)).join('')}
+        ${onMap?`<span class="trail-you" title="当前位置" style="${pct(u)}"></span>`:''}
+        <span class="trail-pole">N</span>
+      </div>
+      <section class="trail-legend">
+        <span class="campaign-kicker">K–09</span>
+        <h3>青灯路线图</h3>
+        <p>${mapped?'信标已复测这一带。':'铅笔线是旧行路记录。'}${onMap?'白点是你的位置。':'你在图外，可展开远方的旧图查看位置。'}</p>
+        <div class="trail-choices">${choices.map(p=>tab(p)).join('')}</div>
+        <div aria-live="polite">${choices.map(detail).join('')}</div>
+      </section>
+    </div>
+    <details><summary>沿途站点</summary><ol class="story-route-order">${S.stops.map((p,i)=>`<li class="${i===active?'is-current':''}"><span>${i+1}</span><div><strong>${knownStop(i)?p.name:'前方 · 旧图待核实'}</strong><small>${knownStop(i)?p.note:'沿当前青灯继续，走到后再补记。'}</small></div></li>`).join('')}</ol></details>
+  </section>`;
  }
- return {panel};
+ return {panel,choose};
 })();
 if(typeof module!=='undefined')module.exports=ExoStoryMap;

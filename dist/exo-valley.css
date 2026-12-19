@@ -1,0 +1,79 @@
+/* Field recordings, crew calls and the shelter frequency */
+#exo-field .hud-stack :is(.v-thread,.v-alt,.v-sonar){
+  pointer-events:auto;display:flex;align-items:center;justify-content:flex-start;gap:10px;
+  min-height:41px;max-width:100%;padding:7px 22px 7px 13px;text-align:left;
+  border:0;border-radius:3px;color:#fff1c9;background:linear-gradient(94deg,#142734e0,#15283688 85%,transparent);
+  box-shadow:inset 2px 0 #e7bf79;letter-spacing:.03em;text-shadow:0 2px 4px #142432;
+  font:560 14px/1.4 system-ui,sans-serif;touch-action:manipulation;
+}
+#exo-field .hud-stack :is(.v-thread,.v-alt,.v-sonar)[hidden]{display:none!important}
+#exo-field .hud-stack .v-thread::before{content:"";width:8px;height:8px;flex:none;background:#ffd589;transform:rotate(45deg);box-shadow:0 0 9px #ffc06a}
+#exo-field .hud-stack .v-alt{color:#183343;background:#ffdb9e;text-shadow:none;min-height:44px;padding-inline:16px}
+#exo-field .hud-stack .v-sonar{box-shadow:inset 2px 0 #86dfdb;color:#c8fffa}
+#exo-field .hud-stack .v-sonar[data-state=chase]{color:#ffe3c9;box-shadow:inset 2px 0 #f88a5e}
+#exo-field .hud-stack :is(.v-thread,.v-alt,.v-sonar):is(:hover,:focus-visible){background:#16435b;color:white}
+#modal:has(.v-dialog){
+  position:fixed;inset:0 0 max(4vh,env(safe-area-inset-bottom)) 0;margin:auto auto 0;
+  background:linear-gradient(106deg,#102630f5,#0d2030f0 75%,#153341ec);padding:0;
+  backdrop-filter:blur(16px);width:min(780px,94vw);max-width:94vw;max-height:88dvh;
+  color:#f9f4e2;border:1px solid #ffe5a84d;border-top:2px solid #ebc990;border-radius:6px 6px 15px 15px;
+  box-shadow:0 24px 92px #06101977;overflow:auto;overscroll-behavior:contain;
+}
+#modal:has(.v-dialog)::backdrop{background:linear-gradient(transparent 25%,#0416299c);backdrop-filter:none}
+#modal:has(.v-dialog)>.modalhead{position:absolute;inset:8px 10px auto auto;height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;z-index:2}
+#modal:has(.v-dialog)>.modalhead h2{display:none}
+#modal:has(.v-dialog)>.modalhead button{width:44px;height:44px;padding:0;background:none;border:0;box-shadow:none;color:#e6f8f8;font-size:24px}
+#modal .v-dialog{display:grid;grid-template-columns:min(26vw,196px) minmax(0,1fr);align-items:center;gap:clamp(15px,2.6vw,28px);margin:0;padding:clamp(18px,2.8vw,32px)}
+#modal .v-side{align-self:start;position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;isolation:isolate;
+  border-radius:6px;background:radial-gradient(circle,#215064,#091d2b);box-shadow:0 0 0 1px #efd7a738}
+.v-face{position:absolute;inset:0;background:url("assets/ui/valley-crew.webp") no-repeat 0 0 / 200% 200%}
+.v-face.v-pilot{background-position:100% 0}
+.v-face.v-fish{background-position:0 100%}
+.v-face.v-lin{background-position:100% 100%}
+.v-side::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 70%,#041a366b),repeating-linear-gradient(0deg,#478daa11 0 1px,transparent 1px 4px)}
+.v-scope{height:56px;width:83%;display:flex;align-items:center;justify-content:space-between;gap:2px}
+.v-scope i{background:#a6ece7;flex:auto;max-width:4px;border-radius:4px;opacity:.82;animation:v-beat 1.9s ease-in-out calc(var(--n)*-.11s) infinite}
+@keyframes v-beat{0%,70%,100%{transform:scaleY(.4)}20%,46%{transform:scaleY(1.4)}30%{transform:scaleY(.6)}}
+#modal .v-cap{display:flex;align-items:center;gap:9px;color:#8be0d5;letter-spacing:.14em;font:560 12px/1.55 system-ui,sans-serif;padding-right:28px}
+.v-cap i{width:6px;height:6px;flex-shrink:0;background:#81f2d2;box-shadow:0 0 10px #64e6ca;border-radius:50%}
+#modal .v-copy h2,#modal .v-notes h3{margin:6px 0 10px;color:#ffe2a9;font:650 26px/1.3 var(--field-serif);letter-spacing:.07em}
+#modal :is(.v-copy,.v-notes) p{font-size:17px;line-height:1.85;margin:0 0 11px;color:#fffbeb;white-space:pre-line;letter-spacing:.025em}
+#modal .v-copy small{display:block;font-size:13px;line-height:1.65;color:#b3cdda}
+#modal .v-choices{display:grid;gap:8px;margin-top:17px}
+#modal button.v-option,#modal .v-notes button{
+  display:flex;align-items:center;gap:13px;text-align:left;padding:11px 17px;min-height:46px;
+  background:#658c9c24;border:1px solid #c5e8ed4f;box-shadow:none;border-radius:6px;
+  color:#fffae8;font:560 15px/1.5 system-ui,sans-serif;transition:background .16s,color .16s;
+}
+#modal button.v-option span{font:500 12px/1.4 monospace;color:#f2cb8c;letter-spacing:.12em}
+#modal button.v-option b{margin-left:auto;color:#f3d79e}
+#modal :is(button.v-option,.v-notes button):is(:hover,:focus-visible){background:#ffdda3;color:#153345}
+#modal button.v-option:is(:hover,:focus-visible) :is(span,b){color:#165464}
+#modal button.v-leave{background:none;color:#bfdae8;box-shadow:none;border:0;font-size:14px;min-height:40px;padding:4px 12px;margin:5px 0 -9px -12px}
+#modal .v-notes{margin:12px 0;padding:20px 23px 24px;border-left:3px solid #edc586;background:#102f43;border-radius:5px;color:#e6f7f7}
+#modal .v-notes strong{display:block;font-size:15px;line-height:1.7;color:#efe8c1;margin:13px 0}
+#modal .v-notes p{font-size:15px}
+@media(max-width:650px){
+  #modal:has(.v-dialog){bottom:max(10px,env(safe-area-inset-bottom));max-height:94dvh}
+  #modal .v-dialog{grid-template-columns:72px 1fr;gap:14px;padding:19px}
+  #modal .v-side{grid-area:1/1;width:72px}
+  #modal .v-copy{display:contents}
+  #modal .v-dialog .v-cap{grid-area:1/2;align-self:start;font-size:11px}
+  #modal .v-copy h2{grid-area:1/2;align-self:end;font-size:21px;margin:0 0 4px}
+  #modal .v-copy :is(p,small,.v-choices,.v-leave){grid-column:1/-1;margin:0}
+  #modal .v-copy p{font-size:16px;line-height:1.66}
+  #modal button.v-leave{margin:-6px 0 -10px}
+}
+@media(pointer:coarse),(max-height:590px){
+  #exo-field .hud-stack :is(.v-thread,.v-alt,.v-sonar){min-height:40px;font-size:13px;padding:6px 11px}
+  #exo-field .hud-stack:has(:is(.v-alt,.v-sonar):not([hidden])) .v-thread{display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #modal:has(.v-dialog){bottom:8px;max-height:96dvh}
+  #modal .v-dialog{grid-template-columns:min(18vw,142px) 1fr;padding:13px 18px;gap:15px}
+  #modal .v-copy h2{font-size:21px;margin:3px 0 5px}
+  #modal .v-copy p{font-size:15px;line-height:1.5;margin-bottom:6px}
+  #modal .v-choices{margin-top:7px;gap:5px}
+  #modal button.v-option{min-height:41px;padding-block:6px}
+}
+@media(prefers-reduced-motion:reduce){.v-scope i{animation:none}}

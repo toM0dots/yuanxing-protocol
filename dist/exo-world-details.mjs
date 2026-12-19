@@ -4,19 +4,74 @@ import {mergeGeometries,mergeVertices} from './assets/ev01/BufferGeometryUtils.m
 import {applyPackedPBR} from './exo-packed-materials.mjs?v=59';
 import {exteriorDetailKit,EXTERIOR,weatherExteriorMaterial} from './exo-exterior-kit.mjs?v=20261106-exterior86';
 
+// An atlas in world space keeps compacted lanes continuous across terrain tile
+// and LOD boundaries. R carries unsigned distance, G a mirrored odometer. A
+// mirrored wave interpolates across phase wraps without drawing a long smear.
+// One RG8 lookup supplies all tread, shoulder and puddle masks. At this scale
+// 10 units = 56 cm and the full surface uses just under 5.1 MiB on the GPU.
+const roadFields=new WeakMap();
+// A shared uniform keeps all terrain tiles on one rainfall clock. Z gates the
+// animated droplet normals without disabling static wetness in the Low preset.
+const valleyRain={value:new T.Vector3()};
+export function setSurfaceRain(rain,seconds,ripples){
+ const wet=Number.isFinite(rain)?Math.min(1,Math.max(0,rain)):0;
+ valleyRain.value.set(wet,Number.isFinite(seconds)?seconds:0,ripples?1:0);
+}
+export function createTrailField(world,paths=[]){
+ const stride=10,cap=155;
+ const w=world?Math.ceil(world.surfaceWidth/stride):1,h=world?Math.ceil(world.surfaceHeight/stride):1;
+ const bytes=new Uint8Array(w*h*2);bytes.fill(255);
+ for(const road of [...(world?.roads||[]),...paths]){
+  let length=0;
+  for(let n=1;n<road.points.length;n++){
+   const a=road.points[n-1],b=road.points[n],dx=b.x-a.x,dz=b.y-a.y,d=Math.hypot(dx,dz);
+   if(!d)continue;
+   const ax=dx/d,az=dz/d;
+   const x0=Math.max(0,Math.floor((Math.min(a.x,b.x)-cap)/stride));
+   const x1=Math.min(w-1,Math.floor((Math.max(a.x,b.x)+cap)/stride));
+   const z0=Math.max(0,Math.floor((Math.min(a.y,b.y)-cap)/stride));
+   const z1=Math.min(h-1,Math.floor((Math.max(a.y,b.y)+cap)/stride));
+   for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+    const x=(i+.5)*stride-a.x,z=(j+.5)*stride-a.y,u=Math.min(d,Math.max(0,x*ax+z*az));
+    const ex=x-ax*u,ez=z-az*u,dist2=ex*ex+ez*ez;
+    if(dist2>=cap*cap)continue;
+    const r=Math.round(Math.sqrt(dist2)*255/cap),k=(i+j*w)*2;
+    if(r>=bytes[k])continue;
+    bytes[k]=r;bytes[k+1]=Math.round(255*Math.abs(1-((length+u)/96)%2));
+   }
+   length+=d;
+  }
+ }
+ const t=new T.DataTexture(bytes,w,h,T.RGFormat,T.UnsignedByteType);
+ t.name='Freight routes / distance and chainage';t.magFilter=t.minFilter=T.LinearFilter;
+ t.generateMipmaps=false;t.needsUpdate=true;
+ return {map:t,scale:new T.Vector2(1/(w*stride),1/(h*stride))};
+}
+function trailField(){
+ const world=typeof ExoWorld==='undefined'?null:ExoWorld;
+ if(!world)return createTrailField(null);
+ if(!roadFields.has(world))roadFields.set(world,createTrailField(world,typeof ExoStoryRoute==='undefined'?[]:ExoStoryRoute.paths));
+ return roadFields.get(world);
+}
+
 export function scannedMaterial(textures,{vertexColors=false,color=0xc6c5b8,ground=false,vegetation=true,patches=ground}={}){
- const material=new T.MeshStandardMaterial({name:ground?'Scanned terrain':'Scanned stones',color,vertexColors,roughness:.93,metalness:.035});
+ const material=new T.MeshStandardMaterial({name:ground?'Scanned terrain':'Scanned stones',color,vertexColors,roughness:.93,metalness:.008});
+ const trail=ground&&vegetation?trailField():null;
  const habitat=typeof ExoWorld!=='undefined'?ExoWorld.landmarks?.find(p=>p.region===3):null,summit=typeof ExoWorld!=='undefined'?ExoWorld.landmarks?.find(p=>p.region===7):null;
  material.onBeforeCompile=s=>{Object.assign(s.uniforms,{habitatCenter:{value:new T.Vector2(habitat?.x||8250,habitat?.y||8500)},summitCenter:{value:new T.Vector2(summit?.x||17600,summit?.y||2550)},worldGrass:{value:textures['grass-color']||biomeTextures().grass},worldGrassRelief:{value:textures['grass-height']||biomeTextures().grass},worldForest:{value:textures['forest-color']||textures['trail-diff']},worldForestRelief:{value:textures['forest-height']||textures['trail-diff']},worldRock:{value:textures['rock-diff']},worldDirt:{value:textures['trail-diff']},worldHeight:{value:textures['rock-height']},worldAsh:{value:textures['ash-color']||textures['trail-diff']}});
+  if(trail)Object.assign(s.uniforms,{valleyRain,freightMap:{value:trail.map},freightScale:{value:trail.scale},trailRoughness:{value:textures['trail-rough']||textures['trail-diff']}});
   s.vertexShader=(ground&&vegetation?'attribute float roadCoverage;':'')+'varying float surfaceRoad;varying vec3 surfaceP; varying vec3 surfaceN;\n'+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 surfaceRoad=${ground&&vegetation?'roadCoverage':'1.0'};
 vec4 terrainVertex=vec4(position,1.0);vec3 terrainNormal=normal;
 #ifdef USE_INSTANCING
-terrainVertex=instanceMatrix*terrainVertex;terrainNormal=mat3(instanceMatrix)*terrainNormal;
+terrainVertex=instanceMatrix*terrainVertex;
+mat3 strataBasis=mat3(instanceMatrix);
+terrainNormal/=max(vec3(1e-8),vec3(dot(strataBasis[0],strataBasis[0]),dot(strataBasis[1],strataBasis[1]),dot(strataBasis[2],strataBasis[2])));
+terrainNormal=strataBasis*terrainNormal;
 #endif
 surfaceP=(modelMatrix*terrainVertex).xyz;surfaceN=normalize(mat3(modelMatrix)*terrainNormal);`);
-  s.fragmentShader='varying float surfaceRoad;varying vec3 surfaceP; varying vec3 surfaceN; uniform vec2 habitatCenter; uniform vec2 summitCenter; uniform sampler2D worldGrass; uniform sampler2D worldGrassRelief; uniform sampler2D worldForest; uniform sampler2D worldForestRelief; uniform sampler2D worldRock; uniform sampler2D worldDirt; uniform sampler2D worldHeight; uniform sampler2D worldAsh;\n'+s.fragmentShader;
+  s.fragmentShader=(trail?'uniform vec3 valleyRain;uniform sampler2D freightMap;uniform vec2 freightScale;uniform sampler2D trailRoughness;':'')+'varying float surfaceRoad;varying vec3 surfaceP; varying vec3 surfaceN; uniform vec2 habitatCenter; uniform vec2 summitCenter; uniform sampler2D worldGrass; uniform sampler2D worldGrassRelief; uniform sampler2D worldForest; uniform sampler2D worldForestRelief; uniform sampler2D worldRock; uniform sampler2D worldDirt; uniform sampler2D worldHeight; uniform sampler2D worldAsh;\n'+s.fragmentShader;
   // Scan RGB already contains the material albedo. The old biome color was a
   // second full albedo multiplier, crushing the visible mineral detail.
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#ifdef USE_COLOR_ALPHA
@@ -48,13 +103,23 @@ float beds=.5+.5*sin(bedPhase+sin(bedPhase*.37)*.9);
 float cliff=1.-smoothstep(.38,.83,abs(surfaceN.y));
 float seam=1.-smoothstep(.03,.17,abs(sin(bedPhase)));
 float brokenBed=.65+.35*smoothstep(.18,.8,macro+rockTexel.a*.25);
-rock*=mix(1.,.83+beds*.24-seam*.08*brokenBed,cliff);
+// A second family of thinner shale laminations follows the bedding uphill.
+// Rust colours exposed lips, while oxide and water collect in the recesses.
+float fracture=bedPhase*4.73+rockTexel.a*.9+surfaceP.x*.0051+surfaceP.z*.0025;
+float lamina=sin(fracture+sin(fracture*.37)*.32);
+float oxide=smoothstep(.44,.8,rockTexel.a*.67+beds*.33)*cliff;
+float fissure=(1.-smoothstep(.015,.17,abs(lamina)))*cliff;
+rock*=mix(1.,.72+beds*.41-seam*.24*brokenBed-fissure*.27+lamina*.048,cliff);
+rock*=mix(vec3(1.),vec3(1.40,1.04,.79),oxide);
 rock=mix(rock,vec3(dot(rock,vec3(.2126,.7152,.0722)))*vec3(.88,.97,1.08),cliff*(.24+.12*(1.-macro)));
 float sediment=${ground?'smoothstep(.65,.96,abs(surfaceN.y))*.88':'0.0'};
 float scanHeight=mix(rockTexel.a,soilTexel.a,sediment);
 soil*=mix(vec3(.74,.80,.82),vec3(1.04,.98,.85),macro);
-float fineGrain=texture2D(worldDirt,groundUV*3.7).a;
-soil*=.90+.17*fineGrain;
+vec4 footScan=texture2D(worldDirt,mat2(.96,.28,-.28,.96)*groundUV*3.7);
+float fineGrain=footScan.a;
+float closeRead=1.-smoothstep(520.,1540.,length(vViewPosition));
+float sandGrain=clamp((fineGrain-.62)*3.2,-.45,.45);
+soil*=1.+sandGrain*.42*closeRead;
 float lowWet=(1.-smoothstep(-8.,42.,surfaceP.y))*smoothstep(.52,.94,abs(surfaceN.y));
 soil=mix(soil,soil*vec3(.57,.68,.69),lowWet*.56);
 // A damp inhabited terrace and exposed cold summit, feathered into the same
@@ -68,10 +133,14 @@ float snow=summitZone*smoothstep(.62,.91,surfaceN.y)*smoothstep(.55,.76,macro)*.
 soil=mix(soil,vec3(.66,.72,.73)*(.83+.17*fineGrain),snow);
 // Moisture collects in connected sheltered valleys. Grass, forest litter,
 // ash and alpine stone remain distinct materials, feathered by terrain slope.
-float wetMeadow=exp(-pow((surfaceP.x-7600.)/4100.,2.)-pow((surfaceP.z-8300.)/2700.,2.));
-float westMeadow=exp(-pow((surfaceP.x-3050.)/3000.,2.)-pow((surfaceP.z-4650.)/3700.,2.));
-float eastMeadow=exp(-pow((surfaceP.x-14800.)/2500.,2.)-pow((surfaceP.z-5700.)/1700.,2.));
-float burn=exp(-pow((surfaceP.x-5500.)/1300.,2.)-pow((surfaceP.z-6500.)/1500.,2.));
+vec2 centralRain=(surfaceP.xz-vec2(7600.,8300.))/vec2(4100.,2700.);
+float wetMeadow=exp(-dot(centralRain,centralRain));
+vec2 westRain=(surfaceP.xz-vec2(3050.,4650.))/vec2(3000.,3700.);
+float westMeadow=exp(-dot(westRain,westRain));
+vec2 eastRain=(surfaceP.xz-vec2(14800.,5700.))/vec2(2500.,1700.);
+float eastMeadow=exp(-dot(eastRain,eastRain));
+vec2 scarDistance=(surfaceP.xz-vec2(5500.,6500.))/vec2(1300.,1500.);
+float burn=exp(-dot(scarDistance,scarDistance));
 float living=max(max(wetMeadow,westMeadow*.94),eastMeadow*.8)*(1.-burn*.88)*(1.-smoothstep(350.,1000.,surfaceP.y)*.72);
 float plantPatch=clamp(.50+.22*sin(surfaceP.x*.0043+sin(surfaceP.z*.0037)*1.8)+.18*sin(surfaceP.z*.0057+surfaceP.x*.0021)+.10*sin(surfaceP.x*.013-surfaceP.z*.009),0.,1.);
 float highForest=clamp((surfaceP.y-350.)/650.,0.,1.);
@@ -105,6 +174,7 @@ puddle*=1.-grassCover;damp*=1.-grassCover*.6;
 // The regional masks tune them: thinner under grass, colder in ash, absent
 // under snow and standing water, more stone on the exposed summit. No new textures.
 float patchRelief=0.;
+float treadDepth=0.,compaction=0.,trailGrain=.65;
 ${patches?`if(sediment>.003){
 float midA=texture2D(worldDirt,groundUV*.071+vec2(.13,.57)).a;
 float midB=texture2D(worldRock,mat2(.6,-.8,.8,.6)*groundUV*.024+vec2(.41,.22)).a;
@@ -125,16 +195,108 @@ scanHeight=mix(scanHeight,mix(scanHeight*(1.-drained*.6),rockTop.a,screeMask),se
 damp*=1.-drained*.6*sediment;
 patchRelief=sediment*(patchN*9.*(1.-grassCover*.5)+screeMask*rockTop.a*1.3);
 }`:''}
-diffuseColor.rgb*=mix(rock,soil,sediment)*mix(1.18,1.72,smoothstep(.08,.85,scanHeight))*mix(1.,.50,puddle);`);
-  s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(.78+sediment*.12+(1.-scanHeight)*.13,.78,1.)-damp*.14,.14,puddle);');
+${ground&&vegetation?`
+// The first valley is exposed schist, soil and tough meadow grasses. Keep
+// the mineral scan visible through the soil, including under the wet edge.
+float fieldZone=smoothstep(0.,1.,1.-max(ashZone,snow));
+float gully=1.-smoothstep(460.,1730.,distance(surfaceP.xz,vec2(2030.,9100.)));
+vec2 laneData=texture2D(freightMap,surfaceP.xz*freightScale).rg;
+float trackD=laneData.r*155.;
+float wander=(soilWide.a-.62)*11.+(hollow-.62)*13.;
+float laneD=trackD+wander;
+float roadway=(1.-smoothstep(49.,88.,laneD))*smoothstep(.03,.60,surfaceRoad);
+float verge=(1.-roadway)*smoothstep(.56,.84,surfaceN.y);
+float grassEdge=max(grassCover,gully*verge*(.33+.58*plantPatch));
+float growing=clamp(plantPatch*.72+(.5-plantRelief)*.52+macro*.2,0.,1.);
+vec3 meadowPaint=mix(vec3(.098,.126,.055),vec3(.21,.27,.105),growing);
+meadowPaint*=clamp(.57+plantRelief*.84+sandGrain*.21,.34,1.27);
+meadowPaint=mix(meadowPaint,livingSoil*1.04,.29+forest*.55);
+soil=mix(soil,meadowPaint,min(.84,grassEdge*1.25)*fieldZone);
+float shoulders=smoothstep(38.,63.,laneD)*(1.-smoothstep(66.,114.,laneD))*smoothstep(0.,.55,surfaceRoad);
+float flint=smoothstep(.52,.77,rockTop.a+(fineGrain-.61)*.7);
+vec3 shoulderTone=mix(soil,rockTop.rgb*vec3(1.46,1.66,1.78),flint*.78);
+soil=mix(soil,shoulderTone,shoulders*fieldZone);
+vec3 ochre=soilTexel.rgb*vec3(.93,.825,.71)*(.91+sandGrain*.46);
+soil=mix(soil,ochre,fieldZone*roadway*.79);
+float pathWeight=roadway*smoothstep(.52,.84,sediment)*(1.-snow)*(1.-ashZone*.74);
+// The two wheel runs follow actual route bends. The small chevron pattern
+// fades at sub-pixel widths, preserving just the large compacted tracks.
+float cut=abs(trackD-24.+wander*.54);
+float rut=(1.-smoothstep(4.8,9.4,cut))*pathWeight;
+float mm=laneData.g*75.398+cut*.54;
+float treadAA=1.-smoothstep(.64,2.9,fwidth(mm));
+float stamp=(1.-smoothstep(.02,.72,cos(mm)+sandGrain*.48))*closeRead*treadAA;
+compaction=rut*(.69+.31*stamp);
+float lip=smoothstep(6.,8.3,cut)*(1.-smoothstep(9.5,13.,cut))*pathWeight;
+soil*=1.-compaction*.34+lip*.12;
+trailGrain=texture2D(trailRoughness,groundUV).r;
+treadDepth=lip*.45-rut*(.71+.28*stamp)+shoulders*flint*.5;
+scanHeight=mix(scanHeight,rockTop.a,shoulders*flint*.55);
+scanHeight=mix(scanHeight,plantRelief,min(.58,grassEdge*.68)*fieldZone);
+// Water in worn furrows and isolated depressions. Limit the reflective
+// layer to flat ground. A damp border is wider than the polished channel.
+float waterLevel=hollow+(soilWide.a-.62)*.21+(fineGrain-.62)*.035-.026*valleyRain.x;
+float level=smoothstep(.955,.995,abs(surfaceN.y))*(1.-snow);
+float rutWater=(1.-smoothstep(.591,.629,waterLevel))*rut;
+float smallPool=1.-smoothstep(.538,.554,waterLevel);
+puddle=clamp(puddle*.52+smallPool*.65+rutWater*.79,0.,1.)*level*(1.-grassEdge);
+damp=clamp(damp*.76+compaction*.32+lowWet*.16+.28*valleyRain.x+(1.-smoothstep(.548,.586,waterLevel))*.33,0.,1.)*(1.-snow);
+soil*=mix(vec3(1.),vec3(.72,.77,.79),damp);
+`:''}
+// Cool shadowed stone only in the recesses, sun-bleached warm edges and
+// olive moss where near-horizontal ledges have caught rain.
+float rainShelf=smoothstep(.24,.75,surfaceN.y)*(1.-smoothstep(.78,.98,surfaceN.y));
+float lichen=rainShelf*smoothstep(.42,.67,plantPatch*.56+(1.-rockTexel.a)*.45+lowWet*.14)*(1.-ashZone)*(1.-snow);
+float crushed=clamp((rockTexel.a-.52)*1.75,-.47,.53);
+rock*=vec3(1.06,1.04,1.)*(.98+crushed*.56);
+rock=mix(rock,vec3(.096,.136,.058)*(.53+plantRelief),lichen*.66);
+rock*=1.-damp*cliff*.17;
+diffuseColor.rgb*=mix(rock,soil,sediment)*mix(1.21,1.69,smoothstep(.08,.85,scanHeight))*mix(1.,.46,puddle);`);
+  s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+float mineralRough=.815+.088*(1.-rockTexel.a)-oxide*.07;
+float soilRough=.55+trailGrain*.52;
+float dryRough=mix(mineralRough,soilRough,sediment);
+roughnessFactor=mix(clamp(dryRough-damp*.23-compaction*.115,.35,1.),.105,puddle);`);
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-float terrainH=(scanHeight*mix(.78,.65,sediment)+cliff*beds*.24+patchRelief)*(1.-puddle*.92);vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);vec3 r1=cross(ty,normal),r2=cross(normal,tx);float det=dot(tx,r1)*faceDirection;normal=normalize(abs(det)*normal-sign(det)*(dFdx(terrainH)*r1+dFdy(terrainH)*r2));`);
+// Derive the slope from the solid material before applying water. Taking a
+// derivative of the water mask itself makes bright, implausible raised rims.
+float stratum=cliff*(beds*.67+lamina*.49-seam*.23-fissure*.34);
+float microH=(fineGrain-.62)*closeRead*sediment*.29;
+float terrainH=scanHeight*mix(1.78,1.15,sediment)+stratum+patchRelief*.40+treadDepth+microH;
+vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);
+vec3 r1=cross(ty,normal),r2=cross(normal,tx);
+float det=dot(tx,r1)*faceDirection;
+vec3 grad=(dFdx(terrainH)*r1+dFdy(terrainH)*r2)*sign(det)/max(abs(det),.000001);
+grad/=max(1.,length(grad)*.79);
+normal=normalize(normal-grad);
+vec3 waterNormal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+${trail?`// A fading wave crosses the surface after each drop. Local cell centers
+// are staggered so the fronts never meet hard edges or the next wave.
+float rippleWeight=puddle*valleyRain.x*valleyRain.z*closeRead;
+if(rippleWeight>.012){
+ vec2 rainCoord=surfaceP.xz/22.,cell=floor(rainCoord);
+ vec2 code=fract(vec2(dot(cell,vec2(.1031,.11369)),dot(cell,vec2(.14387,.1275))));
+ code=fract((code.yx+.417)*code*35.72);
+ float age=fract(valleyRain.y*1.16+code.y);
+ vec2 wave=fract(rainCoord)-vec2(.5)+(code-.5)*.24;
+ float radius=length(wave),delta=radius-age*.304;
+ float pulse=(1.-smoothstep(.01,.067,abs(delta)))*cos(delta*59.)*(1.-age)*smoothstep(0.,.08,age);
+ vec2 warp=wave/max(radius,.007)*(pulse*.078*rippleWeight);
+ waterNormal=normalize(waterNormal+mat3(viewMatrix)*vec3(warp.x,0.,warp.y));
+}`:''}
+normal=normalize(mix(normal,waterNormal,puddle*.974));`);
+  if(trail)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`// Thin water above the soil picks up more sky at grazing incidence.
+float rainView=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+float rainFresnel=.025+.975*pow(1.-rainView,5.);
+vec3 skyGlimpse=mix(vec3(.32,.53,.78),vec3(.88,.86,.77),1.-rainView);
+outgoingLight=mix(outgoingLight,skyGlimpse,rainFresnel*puddle*.54);
+#include <opaque_fragment>`);
   s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
 #ifdef USE_FOG
 float valleyHaze=smoothstep(900.,4300.,length(vViewPosition))*(1.-smoothstep(150.,780.,surfaceP.y))*.16;
 gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,valleyHaze);
 #endif`);
- };material.customProgramCacheKey=()=>ground?'world-scans-ground-v105-'+vegetation+'-'+patches:'world-scans-rock-v93';return material;
+ };material.customProgramCacheKey=()=>ground?'world-scans-ground-v114-'+vegetation+'-'+patches:'world-scans-rock-v114';return material;
 }
 
 const hull=new T.MeshStandardMaterial({vertexColors:true,metalness:.32,roughness:.84}),glass=new T.MeshStandardMaterial({name:'Exterior / weathered glazing',vertexColors:true,metalness:.36,roughness:.29,envMapIntensity:1.25}),lights=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),mineral=new T.MeshStandardMaterial({vertexColors:true,metalness:.32,roughness:.2,emissive:0x123b36,emissiveIntensity:.4});

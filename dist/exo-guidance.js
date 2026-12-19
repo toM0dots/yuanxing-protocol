@@ -44,14 +44,40 @@ const ExoGuidance=(()=>{
   for(let i=best.i;i<points.length&&result.length<count;i++){const b=points[i],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);if(l<.01){a=b;continue;}while(left<l&&result.length<count){result.push({x:a.x+dx*left/l,y:a.y+dy*left/l,angle:Math.atan2(dx,dy)});left+=spacing;}left-=l;a=b;}
   return result;
  }
- function draw(g,{unit,c,w,h},target,objective,project){
-  if(target)return; // The single E/touch prompt owns nearby interaction text.
-  const point=target?.point||(objective?.point&&distance(unit,objective.point)<NOTICE?objective.point:null);if(!point||!clear(unit,point,ExoWorld))return;
+ // Resolve screen coordinates from the same reachable object used by E.
+ // Hold-to-operate devices keep their original, explicit input.
+ function glint({unit,c,w,h},item,project){
+  const point=item?.point;
+  if(!point||!['lamp','station','detour','survey','relay','valley'].includes(item.kind)||
+     distance(unit,point)>REACH||!clear(unit,point,ExoWorld))return null;
+  const z=ExoWorld.elevation(point.x,point.y)+(item.kind==='lamp'?101:87)-ExoWorld.elevation(c.x,c.y);
+  const p=project(point.x,point.y,z,c,w,h);
+  return p.d>20&&p.x>28&&p.x<w-28&&p.y>66&&p.y<h-76?p:null;
+ }
+ function hit(view,item,project,x,y){
+  const p=glint(view,item,project);
+  return !!p&&Math.hypot(p.x-x,p.y-y)<28;
+ }
+ function draw(g,view,target,objective,project){
+  const {unit,c,w,h}=view;
+  if(target){
+   const p=glint(view,target,project);if(!p)return;
+   g.save();g.translate(p.x,p.y);
+   g.strokeStyle='#fff1c7';g.fillStyle='rgba(15,48,60,.74)';g.lineWidth=1.25;
+   g.shadowColor='#053546';g.shadowBlur=7;
+   g.beginPath();g.moveTo(0,-16);g.lineTo(14,0);g.lineTo(0,16);g.lineTo(-14,0);g.closePath();g.fill();g.stroke();
+   g.fillStyle=target.kind==='detour'?'#ffd28c':'#bcfff3';g.shadowColor=g.fillStyle;
+   g.beginPath();g.moveTo(0,-10);g.quadraticCurveTo(1,-1,8,0);g.quadraticCurveTo(1,1,0,10);
+   g.quadraticCurveTo(-1,1,-8,0);g.quadraticCurveTo(-1,-1,0,-10);g.fill();g.restore();
+   return;
+  }
+  const point=objective?.point;if(!point||distance(unit,point)>=NOTICE||!clear(unit,point,ExoWorld))return;
   const p=project(point.x,point.y,ExoWorld.elevation(point.x,point.y)+80-ExoWorld.elevation(c.x,c.y),c,w,h);
   if(p.d<20||p.x<80||p.x>w-80||p.y<90||p.y>h-120)return;
-  const text=target?'E · '+target.label:name(objective)+' · '+Math.ceil(distance(unit,point)/18)+' m';
-  g.save();g.font='600 15px system-ui, "PingFang SC", sans-serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#071a20';g.fillStyle=target?'#d4ffe9':'#b7ead6';g.beginPath();g.moveTo(p.x-6,p.y-7);g.lineTo(p.x,p.y);g.lineTo(p.x+6,p.y-7);g.stroke();g.restore();
+  g.save();g.lineWidth=5;g.strokeStyle='#11314bbb';g.lineJoin='round';g.lineCap='round';
+  g.beginPath();g.moveTo(p.x-6,p.y-7);g.lineTo(p.x,p.y);g.lineTo(p.x+6,p.y-7);g.stroke();
+  g.lineWidth=2.5;g.strokeStyle='#cbfff4';g.stroke();g.restore();
  }
- return {REACH,NOTICE,distance,name,label,clear,resolve,waylights,breadcrumbs,draw};
+ return {REACH,NOTICE,distance,name,label,clear,resolve,waylights,breadcrumbs,glint,hit,draw};
 })();
 if(typeof module!=='undefined')module.exports=ExoGuidance;

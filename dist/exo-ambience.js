@@ -61,6 +61,7 @@ const ExoAmbience = (() => {
     const brown = noise(6, 'brown'), pink = noise(5, 'pink');
     const send = node => { node.connect(bus); node.connect(verbSend); return node; };
 
+    const drizzle = send(chain(loop(pink), filter('highpass', 2700), filter('lowpass', 8300), gain(0)));
     const windBody = send(chain(loop(brown), filter('lowpass', 420), gain(0)));
     const whistleBand = filter('bandpass', 900, 1.6);
     const windWhistle = send(chain(loop(pink), filter('highpass', 300), whistleBand, gain(0)));
@@ -82,7 +83,7 @@ const ExoAmbience = (() => {
     const pipes = send(chain(loop(pink), filter('bandpass', 2300, 1.1), gain(0)));
     const servoOsc = osc('sawtooth', 220), servoBand = filter('bandpass', 520, 3), servo = chain(servoOsc, servoBand, gain(0)); servo.connect(bus);
     const thrust = send(chain(loop(brown), filter('bandpass', 260, .8), gain(0)));
-    L = { windBody, windWhistle, whistleBand, roomTone, mains, lamp, water, fire, relay, fan, fanLfo, pipes, servoOsc, servoBand, servo, thrust };
+    L = { drizzle, windBody, windWhistle, whistleBand, roomTone, mains, lamp, water, fire, relay, fan, fanLfo, pipes, servoOsc, servoBand, servo, thrust };
     return true;
   }
   function ensure() { if (!ctx && !build()) return false; if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
@@ -299,15 +300,61 @@ const ExoAmbience = (() => {
       default: tone(v, t, 96, 44, .22 + k * .2, .003, .34); tone(v, t, rand(280, 340), 250, .03 + k * .05, .002, .5 + k * .4, 'triangle'); tone(v, t, rand(610, 720), 560, .015 + k * .025, .002, .35, 'triangle'); burst(v, t, 'bandpass', 1400, 1.2, .04 + k * .07, .1);
     }
   }
-  // Distinct local hull taps and filtered replies; the opening owns timing.
-  function knock(remote=false) {
-    if (!enabled || !ensure() || ctx.state !== 'running') return;
-    lastUpdate=performance.now();ease(master.gain,.9,.01);
-    const t=T(),v=voice({pan:remote?-.3:.18,level:remote?.7:1,cutoff:remote?1300:5500,wet:remote?.65:.15,life:1});
-    if(!v)return;
-    tone(v,t,remote?210:125,remote?180:94,.16,.002,.27,'triangle');
-    tone(v,t,remote?490:370,remote?460:340,.055,.001,.16,'triangle');
-    burst(v,t,'bandpass',remote?1200:2100,1.4,.08,.045,.001);
+  // Powered by the same mute switch as the field. The cockpit is playable
+  // while terrain streams, before update() starts opening the master bus.
+  function cockpitTime() {
+    if (!enabled || !ensure() || ctx.state !== 'running') return null;
+    lastUpdate = performance.now();
+    ease(master.gain, .9, .01);
+    return T();
+  }
+  function cockpit(beat) {
+    if (beat !== 'power' && beat !== 'hatch') return;
+    const t = cockpitTime();
+    if (t === null) return;
+    if (beat === 'power') {
+      // Toggle and relay, then power climbing under a burst of shortwave.
+      // Leave room for the first distant knock at 550 ms.
+      const relay = voice({ pan: .23, wet: .1, life: .5 });
+      burst(relay, t, 'highpass', 2400, .7, .14, .036, .001);
+      tone(relay, t + .024, 434, 272, .043, .002, .056, 'triangle');
+      tone(relay, t + .036, 58, 148, .078, .15, .23, 'triangle');
+      const tuner = voice({ pan: -.34, cutoff: 3100, wet: .12, life: .5 });
+      burst(tuner, t + .1, 'bandpass', 1650, .73, .13, .31, .085);
+      return;
+    }
+    // Starboard latch, port seal, then both halves of the canopy moving.
+    const lever = voice({ pan: .32, level: .9, wet: .17 });
+    tone(lever, t, 183, 57, .19, .002, .21, 'triangle');
+    burst(lever, t, 'bandpass', 990, .85, .22, .12);
+    const port = voice({ pan: -.45, level: .8, wet: .2 });
+    tone(port, t + .095, 288, 205, .083, .003, .23, 'triangle');
+    burst(port, t + .09, 'highpass', 1350, .6, .21, .48, .03);
+    burst(lever, t + .14, 'bandpass', 825, .56, .18, .48, .07);
+    tone(port, t + .16, 96, 47, .1, .16, .33, 'triangle');
+    tone(lever, t + .56, 91, 46, .122, .006, .23);
+    burst(lever, t + .56, 'lowpass', 750, .6, .12, .19);
+  }
+  function knock(remote = false) {
+    const t = cockpitTime();
+    if (t === null) return;
+    if (remote) {
+      // Small, noisy, band-limited receiver on the left. A single onset
+      // leaves the 380 / 570 ms rhythm countable even on mono speakers.
+      const rx = voice({ pan: -.34, level: .84, cutoff: 1750, wet: .38, life: .5 });
+      burst(rx, t, 'bandpass', 1240, 1.1, .13, .19, .001);
+      tone(rx, t, 237, 203, .17, .003, .23, 'triangle');
+      tone(rx, t, 498, 469, .058, .001, .15, 'triangle');
+      tone(rx, t, 864, 843, .023, .002, .08);
+    } else {
+      // The pilot hits the frame by the right shoulder. Low shell and
+      // inharmonic plate modes are felt together, with no radio tail.
+      const hull = voice({ pan: .21, cutoff: 5700, wet: .13, life: .5 });
+      burst(hull, t, 'bandpass', 2160, 1.35, .14, .048, .001);
+      tone(hull, t, 128, 86, .205, .002, .22, 'triangle');
+      tone(hull, t, 367, 345, .071, .001, .15, 'triangle');
+      tone(hull, t, 618, 603, .036, .002, .19);
+    }
   }
   function refugeRepair(kind) {
     if (!enabled || !ensure() || ctx.state !== 'running') return;
@@ -381,18 +428,23 @@ const ExoAmbience = (() => {
 
     if (Math.random() < dt * .35) gustTarget = Math.random();
     gust += (gustTarget - gust) * dt * .6;
+    const rain = outdoor && !flying && typeof ExoValley !== 'undefined' ? ExoValley.rainAt(u) : 0;
+    // The canopy attenuates the surface until the hatch is actually open.
+    const opening = document.getElementById('exo-opening')?.dataset?.stage;
+    const sealed = !!opening && opening !== 'escape' && opening !== 'done';
+    ease(L.drizzle.gain, rain * (sealed ? .012 : .068), .7);
     const storm = weather(u.x, u.y), height = clamp((u.altitude || 0) / 500);
     const summit = outdoor ? 1 - smooth(360, 1800, Math.hypot(u.x - statics.summit.x, u.y - statics.summit.y)) : 0;
     const living = outdoor ? meadow(u.x, u.y) : 0, gully = outdoor && typeof ExoCanyonV2 !== 'undefined' && ExoCanyonV2.inZone(u.x, u.y, 40);
     const kind = place === 'interior' ? interiorKind() : null;
 
     // Wind: sheltered in the K-09 gully, colder and higher-pitched on the summit.
-    const shelter = gully ? .55 : 1;
+    const shelter = sealed ? .14 : gully ? .55 : 1;
     ease(L.windBody.gain, outdoor ? (.13 + .09 * storm + .10 * height + .05 * gust + .06 * summit + (flying ? .08 : 0)) * shelter : place === 'cave' ? .035 : .008, .6);
     ease(L.windWhistle.gain, outdoor ? (.006 + .03 * gust * gust) * (.5 + storm + summit) * (1 + height) * shelter : 0, .5);
     ease(L.whistleBand.frequency, 600 + gust * 900 + height * 500 + summit * 700, .8);
-    ease(L.roomTone.gain, place === 'interior' ? (kind === 'hangar' ? .12 : .08) : place === 'cave' ? .07 : 0, .6);
-    ease(L.mains.gain, kind === 'instrument' ? .02 : place === 'interior' ? .01 : 0, .6);
+    ease(L.roomTone.gain, sealed ? .048 : place === 'interior' ? (kind === 'hangar' ? .12 : .08) : place === 'cave' ? .07 : 0, .6);
+    ease(L.mains.gain, sealed && opening !== 'power' ? .013 : kind === 'instrument' ? .02 : place === 'interior' ? .01 : 0, .6);
     const refugeNear=outdoor&&typeof ExoSurvey!=='undefined'?Math.max(0,1-Math.hypot(u.x-4080,u.y-6315)/650):0,fanFixed=typeof ExoSurvey!=='undefined'&&ExoSurvey.installed('filter');
     ease(L.fan.gain, kind === 'mine' ? .09 : refugeNear*(fanFixed?.045:.09), .6); ease(L.fanLfo.gain, kind === 'mine' ? .05 : refugeNear*(fanFixed?.003:.04), .6);
     ease(L.pipes.gain, kind === 'greenhouse' ? .03 : refugeNear&&ExoSurvey.installed('valve')?.018*refugeNear:0, .6);
@@ -408,7 +460,7 @@ const ExoAmbience = (() => {
       if (outdoor && TW?.riverPoint && TW.river) { const r = TW.riverPoint(u.x, u.y); near.river = r ? clamp(1 - (r.d - TW.river.width / 2) / 700) : 0; } else near.river = 0;
       near.wreck = outdoor ? 1 - smooth(300, 1900, Math.hypot(u.x - statics.wreck.x, u.y - statics.wreck.y)) : 0;
       const text = document.getElementById('exo-radio')?.textContent || '';
-      if (text && text !== radioText && now > timers.radio) { radio(); timers.radio = now + .6; } radioText = text;
+      if (!sealed && text && text !== radioText && now > timers.radio) { radio(); timers.radio = now + .6; } radioText = text;
     }
     ease(L.lamp.gain, near.lamp * .035, .3);
     ease(L.water.gain, near.river * near.river * .11, .8);
@@ -425,9 +477,21 @@ const ExoAmbience = (() => {
     if (lastStep === null || flying) lastStep = phase;
     else if (phase !== lastStep) { lastStep = phase; if (speed > .04) footstep(surfaceAt(u, place), .45 + .55 * speed + (boost ? .2 : 0)); }
 
+    // No random calls or impact-like drips competing with a counted reply.
+    if (sealed) return;
     // Scheduled details: Poisson timing so nothing ticks like a metronome.
     const next = rate => now + -Math.log(1 - Math.random()) / rate;
-    if (now >= timers.drip) { if (timers.drip) drip(place, gully || kind === 'hangar'); timers.drip = next(place === 'cave' ? 1.1 : place === 'interior' ? .35 : gully ? .45 : .14); }
+    if (now >= timers.drip) { if (timers.drip) drip(place, gully || kind === 'hangar' || rain > .3 && Math.hypot(u.x-1714,u.y-9160)<128); timers.drip = next(place === 'cave' ? 1.1 : place === 'interior' ? .35 : gully ? .45 : .14 + rain * 1.3); }
+    if (outdoor && !flying && typeof ExoValley !== 'undefined' && ExoValley.active) {
+      const a = ExoValley.actors.nest, spot = at(a.x, a.y, 115);
+      if (spot.d < 255 && now >= (timers.nest || 0)) {
+        const v = voice({ ...spot, wet: .56 }), t = T(), f = rand(590,730);
+        tone(v,t,f,f*.68,.033,.036,.19);
+        tone(v,t+.21,f*.82,f*1.34,.021,.023,.15);
+        burst(v,t+.28,'bandpass',3300,3,.045,.13);
+        timers.nest = now + rand(4,9);
+      }
+    }
     if (outdoor && now >= timers.call) { if (timers.call) distantCall(); timers.call = now + rand(35, 90); }
     if (near.fire > .02 && now >= timers.crackle) { crackle(.4 + near.fire); timers.crackle = next(2 + near.fire * 14); }
     if (living > .45 && storm < .5 && now >= timers.insect) { if (timers.insect) insects(.4 + living * .5); timers.insect = next(.35 * living); }
@@ -443,5 +507,5 @@ const ExoAmbience = (() => {
   // (the title screen), so slow frames on weak GPUs don't cause dropouts.
   setInterval(() => { if (ctx && master && (document.hidden || document.getElementById('modal')?.open || performance.now() - lastUpdate > 4000)) ease(master.gain, 0, .3); }, 250);
   function setEnabled(on) { enabled = !!on; writePreference(enabled); if (enabled) ensure(); else if (master) ease(master.gain, 0, .1); }
-  return { update, setEnabled, contact, lamp, wire, knock, refugeRepair, step: (surface = 'gravel', weight = .9) => { if (enabled && ensure() && ctx.state === 'running') footstep(surface, weight); }, get enabled() { return enabled; }, get output() { return out; }, get context() { return ctx; } };
+  return { update, setEnabled, contact, lamp, wire, knock, cockpit, refugeRepair, step: (surface = 'gravel', weight = .9) => { if (enabled && ensure() && ctx.state === 'running') footstep(surface, weight); }, get enabled() { return enabled; }, get output() { return out; }, get context() { return ctx; } };
 })();

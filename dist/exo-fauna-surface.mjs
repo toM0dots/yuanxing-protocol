@@ -22,10 +22,18 @@ for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
   const micro=noise(wU,wV,61,181),pores=noise(wU,wV,79,379),fine=grain(x,y);
   const stria=Math.pow(Math.max(0,Math.cos(TAU*(u*27+noise(u,v,11,89)*.45))),10);
   const pit=Math.max(0,.31-pores)*.42;
-  height[i]=.46+macro*.065+micro*.045+pores*.038+stria*.046-pit+(fine-.5)*.007;
-  const a=clamp(211+(macro-.5)*140+(micro-.5)*38-stria*23-pit*120,139,249),o=i*4;
+  // Overlapping keratin crescents follow the anatomical UV direction.
+  // The two extra channels of the existing roughness sample carry follicle
+  // occlusion and polished ridges, with no extra image or texture read.
+  const ripple=Math.sin(TAU*(wU*11+wV*2)),ridge=wV*14+.186*ripple+.14*macro;
+  const lip=Math.max(0,Math.cos(TAU*ridge))**7*(.39+.61*micro);
+  const groove=Math.max(0,Math.cos(TAU*(ridge+.141)))**9*(.4+.6*macro);
+  const pore=Math.min(1,pit*6.9+.55*groove);
+  const polish=clamp(lip*1.21+stria*.14,0,1);
+  height[i]=.46+macro*.065+micro*.045+pores*.038+stria*.042+lip*.059-groove*.061-pit+(fine-.5)*.008;
+  const a=clamp(211+(macro-.5)*140+(micro-.5)*38-stria*21-pit*120-groove*29+lip*27,129,249),o=i*4;
   colour.set([a,Math.max(0,a-4),Math.max(0,a-10),255],o);
-  const r=clamp(206+(macro-.5)*47+(micro-.5)*19+pit*65-stria*11,169,238);rough.set([r,r,r,255],o);
+  const r=clamp(206+(macro-.5)*47+(micro-.5)*19+pit*65-stria*12-polish*48,136,238);rough.set([pore*255,r,polish*255,255],o);
 }
 for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
   const dx=(height[y*SIZE+(x+1)%SIZE]-height[y*SIZE+(x+SIZE-1)%SIZE])*10.5;
@@ -47,14 +55,24 @@ export function applyFaunaScan(material,_worldMaps){
   material.normalScale.set(.85,.85);material.bumpMap=null;
   material.roughnessMap=faunaMaps.roughness;
   material.roughness=material.name.includes('chamber')?.72:.78;
-  material.userData.surfaceSource='Original biological cuticle maps v75';
+  material.userData.surfaceSource='Original layered cuticle, pore and wax maps v114';
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 #ifdef USE_COLOR
 float cuticleMask=smoothstep(.035,.095,dot(vColor.rgb,vec3(.2126,.7152,.0722)));
-roughnessFactor=mix(.87,max(.38,roughnessFactor*.78),cuticleMask);
+roughnessFactor=mix(.84,max(.33,roughnessFactor*.82),cuticleMask);
+#endif
+#ifdef USE_ROUGHNESSMAP
+diffuseColor.rgb*=1.-texelRoughness.r*.22;
+roughnessFactor=clamp(roughnessFactor+texelRoughness.r*.16-texelRoughness.b*.068,.3,.91);
+#endif`);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+#ifdef USE_ROUGHNESSMAP
+float cuticleFresnel=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+float cuticleWax=texelRoughness.b*cuticleFresnel*cuticleFresnel;
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.87,1.17,1.19),cuticleWax);
 #endif`);
   };
-  material.customProgramCacheKey=()=> 'fauna-biological-cuticle-v81';
+  material.customProgramCacheKey=()=> 'fauna-wax-and-follicles-v114';
   material.needsUpdate=true;return true;
 }

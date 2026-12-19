@@ -6,7 +6,7 @@ const ExoCampaign = (() => {
     ['坠落后的呼吸','舰队失联。陆寻独自从峡谷中的驾驶舱醒来。岩壁后有一束青光，AEGIS 却无法确认是谁留下的。','story'],
     ['地图说这里能走','旧地图还把损坏的道路标为安全。到警戒灯旁查看路况，再从安全的一侧绕过去。','field'],
     ['灯为什么还亮着','沿着青色灯光走进峡谷，查看灯箱旁的遗物，看看灾后是谁回来修好了这些灯。','field'],
-    ['没有寄出的二十七秒','母亲林遥说过三年就回来。十五年后，陆寻带着没能说出口的话来到这里。','story'],
+    ['三个地球年','七岁那年，我踩着爸的工具箱才看得见海。妈说，三个地球年就回来。现在我二十二岁了。','story'],
     ['最后一次舰队呼叫','沈砚从外侧锁上逃生舱：如果下面还有人，把他们带回有光的地方。','story'],
     ['来的人不是救援队','抵达 K–09 维修间。老林需要一台能守住接驳口的机甲，陆寻则需要先修好瞄准系统。','field'],
     ['第七发为什么偏了','到维修间东南侧的接驳路，在不同距离和情况下试射。用自己的记录训练瞄准模型，再装进 EV–04。','field'],
@@ -140,11 +140,11 @@ const ExoCampaign = (() => {
       if(id==='crash'){action='acknowledge';event='crash-read';label='接管 EV–04';instruction='恢复备用电源，打开卡住的舱盖。通讯里似乎还有人。';}
       if(id==='route'){point=places.route[routeIndex]||places.spawn;instruction=(places.route[routeIndex]?.instruction||(['先到警戒灯旁看看断路。旧地图不一定可靠，要亲眼确认哪里能走。','沿青色灯带从安全的一侧绕过去。留在地面驾驶，逐段查看路况。'][Math.min(routeIndex,1)]));}
       if(id==='lamps'){const next=lampIds.findIndex(v=>!scanned.includes(v));point=places.lamps[next];instruction='灯箱旁有撤离时留下的东西。靠近按 E 看看谁走过这里。支路上的遗物可以稍后再找。';}
-      if(id==='mother'){action='acknowledge';event='mother-memory';label='停下查看合影';point=places.mother||null;if(point&&!at(point)){action='navigate';label='沿步道寻找休息点';}instruction='“三年。”母亲林遥临行时这样说。陆寻七岁时记住的承诺，已经过去十五年。'+(point&&!at(point)?' 到林道前方的休息点停一停，陆寻想看看驾驶舱侧袋里的旧合影。':'');}
-      if(id==='captain'){action='acknowledge';event='captain-memory';label='接通路边通话器';point=places.captain||null;if(point&&!at(point)){action='navigate';label='走到撤离通话点';}instruction='沈砚从外面锁死舱盖：“如果下面还有人，把他们带回有光的地方。”七个频道仍没有回应。'+(point&&!at(point)?' 继续沿步道，去看看倒在路边的通话器。':'');}
-      if(id==='refuge'){point=places.refuge;instruction='沿撤离步道绕到高灯下，从机库南面接驳口找到老林。';if(refugeReached&&atRefuge()){action='acknowledge';event='refuge-briefed';label='和老林交谈';instruction='老林：“东侧接驳坪的电接好了，可那些家伙也快到了。先去试几枪，远近都试试。把记录带回来，我们一起把瞄准调准。”';}}
-      if(id==='model'){point=places.range;action='fire';label='沿维护路去试射';instruction='到维修间东南侧的接驳坪，记录至少 8 次射击，包含近、中、远距离和移动目标。回来训练模型，再安装瞄准辅助。已有记录 '+evidence.samples+' 发。';}
-      if(id==='defense'){point=places.range;action='fire';label='继续保卫维修站';instruction='开启瞄准辅助，击败三台主要敌人。近、中、远距离各需一发偏差小于 2° 的新射击，用来独立测试。已完成距离 '+evidence.bands+'/3。';}
+      if(id==='mother'){action='acknowledge';event='mother-memory';label='停下查看合影';point=places.mother||null;if(point&&!at(point)){action='navigate';label='沿步道寻找休息点';}instruction=point&&!at(point)?'震动把侧袋里的照片抖了出来。前面有个休息点，去那儿把它捡起来。':'照片背面沾了点水。擦干净，还能看见角落里写的年份。';}
+      if(id==='captain'){action='acknowledge';event='captain-memory';label='接通路边通话器';point=places.captain||null;if(point&&!at(point)){action='navigate';label='走到撤离通话点';}instruction=point&&!at(point)?'七个频道里有一个亮了。沿步道找找，信号来自一台倒在路边的通话器。':'指示灯在闪。通话器里夹着一小段舰队信号，接进驾驶舱听听。';}
+      if(id==='refuge'){point=places.refuge;instruction='沿撤离步道绕到高灯下，从机库南面接驳口找到老林。';if(refugeReached&&atRefuge()){action='acknowledge';event='refuge-briefed';label='和老林交谈';instruction='机库门边，有人用扳手指了指瞄准架。把引擎留着，让他听听。';}}
+      if(id==='model'){point=places.range;action='fire';label='沿维护路去试射';instruction='接驳口外还有人等着进门。去东南侧的接驳坪，记录至少 8 次射击，包含近、中、远距离和移动目标。回来训练模型，再安装瞄准辅助。已有记录 '+evidence.samples+' 发。';}
+      if(id==='defense'){point=places.range;action='fire';label='继续保卫维修站';instruction='给门外的人清出一条路。开启瞄准辅助，击败三台主要敌人。近、中、远距离各需一发偏差小于 2° 的新射击，用来独立测试。已完成距离 '+evidence.bands+'/3。';}
       if(id==='stabilizer'){point=places.refuge;instruction='返回 K–09 维修间，安装老林修复的稳定架。安装后，能量恢复速度提高 10%。';if(atRefuge()){action='acknowledge';event='stabilizer-installed';label='安装稳定架 · 恢复动力';}}
       if(!id&&typeof ExoSystems!=='undefined'&&ExoSystems.objective())return {...ExoSystems.objective(),index:9,episode:9,done:done.length,total:beats.length,actComplete:true};
       if(!id&&typeof ExoFieldStory!=='undefined')return {...ExoFieldStory.objective(),index:9,episode:9,done:done.length,total:beats.length,actComplete:true};

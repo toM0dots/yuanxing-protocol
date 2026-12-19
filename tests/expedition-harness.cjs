@@ -2,7 +2,7 @@
    not a WebGL/browser rendering claim. Only the VM copy gets state probes. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const dist=path.join(__dirname,'../dist');
-function harness(saved=new Map()){
+function harness(saved=new Map(),bundle=null,{liveScene=false}={}){
   const nodes=new Map(),events={},docEvents={},frames=new Map();let next=0,now=0;
   const gradient={addColorStop(){}};
   const ctx=new Proxy({createRadialGradient:()=>gradient,createLinearGradient:()=>gradient},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)});
@@ -16,13 +16,14 @@ function harness(saved=new Map()){
   const doc={getElementById:id=>nodes.get(id)||null,querySelector:s=>s[0]==='#'?nodes.get(s.slice(1))||null:null,querySelectorAll:()=>[],addEventListener:(n,f)=>docEvents[n]=f,body:element('body'),createElement:element,hidden:false};
   const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
   const scope={console,document:doc,window:{scrollTo(){},devicePixelRatio:1,localStorage},modal(title,html){nodes.get('modal').innerHTML=html;nodes.get('modal').open=true;},closeModal(){nodes.get('modal').open=false;},localStorage,matchMedia:()=>({matches:false}),Image:class{complete=true;naturalWidth=512;naturalHeight=640},performance:{now:()=>now},requestAnimationFrame:f=>{frames.set(++next,f);return next;},cancelAnimationFrame:i=>frames.delete(i),setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},addEventListener:(n,f)=>events[n]=f,location:{hostname:'localhost',search:''},URLSearchParams};
+  if(bundle)scope.EchoPack=bundle.EchoPack;
   vm.createContext(scope);
-  const scripts=[...fs.readFileSync(path.join(dist,'index.html'),'utf8').matchAll(/<script(?: [^>]*?)? src="([^"?]+)(?:\?[^"]*)?"[^>]*>/g)].map(m=>m[1]);
+  const scripts=bundle?[...bundle.classic.keys()]:[...fs.readFileSync(path.join(dist,'index.html'),'utf8').matchAll(/<script(?: [^>]*?)? src="([^"?]+)(?:\?[^"]*)?"[^>]*>/g)].map(m=>m[1]);
   const first=scripts.indexOf('exo-app.js'),last=scripts.indexOf('expedition.js');
   assert(first>=0&&last>first,'use the live HTML script order');
   for(const file of scripts.slice(first,last+1)){
     if(file==='exo-premium.mjs'||file==='exo-map-status.js')continue; // no GPU in this DOM harness
-    let source=fs.readFileSync(path.join(dist,file),'utf8');
+    let source=bundle?bundle.classic.get(file):fs.readFileSync(path.join(dist,file),'utf8');
     if(file==='expedition.js'){
       const anchor='return {wildsMap,wildsExplore,wildsNavigate,campaign,startCampaign';assert(source.includes(anchor));
       source=source.replace(anchor,'return {__qa:{get unit(){return unit},get camera(){return camera},get fire(){return fireCourse},get terrain(){return terrain},get campaign(){return campaignState},get combat(){return combat},get journey(){return journey},observe:observeCampaign,sync:syncUpgrades},wildsMap,wildsExplore,wildsNavigate,campaign,startCampaign');
@@ -32,7 +33,8 @@ function harness(saved=new Map()){
     if(file==='exo-armory.js')scope.ExoArmory=scope.window.ExoArmory;
   }
   const run=s=>vm.runInContext(s,scope);
-  run('ExoScene.draw=()=>{};ExoGreenTrail.draw=()=>{};ExoFireControl.overlay=()=>{};ExoTerrainCourse.overlay=()=>{};ExoTrainingUI.overlay=()=>{};');
+  if(!liveScene)run('ExoScene.draw=()=>{};');
+  run('ExoGreenTrail.draw=()=>{};ExoFireControl.overlay=()=>{};ExoTerrainCourse.overlay=()=>{};ExoTrainingUI.overlay=()=>{};');
   const qa=run('Exo.__qa');
   function frame(ms=50){now+=ms;const pending=[...frames.entries()].at(-1);assert(pending,'world animation is running');frames.delete(pending[0]);pending[1](now);}
   function escapeOpening(){run('Exo.openingAct()');settle(34);run('Exo.openingAct()');frame(250);run('Exo.openingAct()');settle(34);run('Exo.openingAct()');frame();driveTo({x:qa.unit.x,y:qa.unit.y-250});}

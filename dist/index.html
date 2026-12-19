@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0b1118">
   <meta name="description" content="远星协议：驾驶勘探机甲探索外星地貌。可旋转真 3D 机甲探索，用自己的战斗记录训练火控，亲手理解 AI。">
   <title>远星协议 · ECHO–9</title>
+  <link rel="preload" as="image" href="assets/ui/peregrine.webp">
   <link rel="stylesheet" href="exo-base.css?v=20261123-opening107">
   <link rel="stylesheet" href="expedition.css?v=68">
   <link rel="stylesheet" href="exo-hud.css?v=20261110-armory1">
@@ -26,12 +27,16 @@
 <link rel="stylesheet" href="exo-survey.css?v=20261123-opening109">
 <link rel="stylesheet" href="exo-systems.css?v=20261123-systems110e">
 <link rel="stylesheet" href="exo-playability.css?v=20261204-playability111c">
+  <link rel="stylesheet" href="exo-field-layout.css?v=20261219-living114">
+  <link rel="stylesheet" href="exo-valley.css?v=20261219-living114">
+  <link rel="stylesheet" href="exo-opening-delivery.css?v=20261219-delivery115">
+  <link rel="stylesheet" href="exo-delivery.css?v=20261219-delivery115">
 </head>
 <body>
   <div id="app"><main class="exo-boot"><span>ECHO–9 / EV–04</span><h1>远星协议</h1><p id="exo-boot-status" role="status">正在唤醒驾驶舱…</p><button id="exo-boot-retry" onclick="location.reload()" hidden>重新加载</button><noscript>请启用 JavaScript，驾驶 EV–04 沿青灯寻找归路。</noscript></main></div><dialog id="modal"></dialog>
   <script src="exo-systems-playtest.js?v=20261204-playability111c"></script>
   <script src="exo-app.js?v=20261123-opening107"></script>
-  <script src="exo-save-backup.js?v=20261204-playability111c"></script>
+  <script src="exo-save-backup.js?v=20261219-living114"></script>
   <script src="exo-graphics.js?v=20261204-playability111c"></script>
   <script src="assets/canyon-v2/canyon-nav.js?v=22"></script>
   <script src="assets/canyon-v2/canyon-flight.js?v=27"></script>
@@ -41,11 +46,11 @@
   <script src="exo-lamp-repair.js?v=20261123-systems110e"></script>
   <script src="exo-lamp-wiring.js?v=20261110-wiring98"></script>
   <script src="exo-world-layout.js?v=20261107-route91"></script>
-  <script src="exo-terrain-wilds.js?v=20261106-landscape87"></script>
-  <script src="exo-training-ground.js?v=20261107-route91"></script>
-  <script src="exo-opening.js?v=20261204-playability111c"></script>
-  <script src="exo-field-story.js?v=20261123-systems110e"></script>
-  <script src="exo-campaign.js?v=20261123-systems110e"></script>
+  <script src="exo-terrain-wilds.js?v=20261219-living114"></script>
+  <script src="exo-training-ground.js?v=20261219-living114"></script>
+  <script src="exo-opening.js?v=20261219-delivery115"></script>
+  <script src="exo-field-story.js?v=20261219-delivery115"></script>
+  <script src="exo-campaign.js?v=20261219-delivery115"></script>
   <script src="exo-training-ui.js?v=20261106-story80"></script>
   <script src="exo-region-data.js?v=50"></script>
   <script src="exo-region-art.js?v=61"></script>
@@ -62,22 +67,22 @@
   <script src="exo-region-landmark-data.js?v=61"></script>
   <script src="exo-roadside-encounter.js?v=20261108-inspection92b"></script>
   <script src="exo-world.js?v=20261123-systems110e"></script>
-  <script src="exo-3d.js?v=20261123-systems110e"></script>
+  <script src="exo-3d.js?v=20261219-delivery115"></script>
   <script src="exo-map-status.js?v=20261107-loading90"></script>
-  <script type="module" src="exo-premium.mjs?v=20261204-playability111c" onerror="ExoMapStatus.fail('asset')"></script>
+  <script type="module" src="exo-premium.mjs?v=20261219-delivery115" onerror="ExoMapStatus.fail('asset')"></script>
   <script src="exo-survey.js?v=20261123-beacons108"></script>
-  <script src="exo-survey-ui.js?v=20261123-opening109"></script>
+  <script src="exo-survey-ui.js?v=20261214-field112"></script>
   <script src="exo-motion.js?v=20261123-beacons108"></script>
-  <script src="exo-scene.js?v=20261123-opening109"></script>
+  <script src="exo-scene.js?v=20261219-delivery115"></script>
   <script src="exo-story.js?v=20261106-friendly76"></script>
-  <script src="exo-sandbox.js?v=20261110-armory1"></script>
+  <script src="exo-sandbox.js?v=20261219-living114"></script>
   <script src="exo-terrain-course.js?v=20261106-story80"></script>
   <script src="exo-terrain-field.js?v=20261106-wilds79"></script>
   <script src="exo-terrain-wilds-ui.js?v=20261106-story80"></script>
   <script src="exo-fire-control.js?v=20261106-friendly76"></script>
   <script src="exo-visuals.js?v=20261106-friendly76"></script>
   <script src="exo-facility-ui.js?v=20261106-diary83"></script>
-  <script src="exo-story-map.js?v=20261123-opening109"></script>
+  <script src="exo-story-map.js?v=20261214-field112"></script>
   <script src="exo-things.js?v=20261123-systems110e"></script>
   <script src="exo-things-data.js?v=20261123-systems110e"></script>
   <script src="exo-carry.js?v=20261123-systems110e"></script>
@@ -86,15 +91,21 @@
 <script src="exo-rules.js?v=20261123-systems110e"></script>
 <script src="exo-tow.js?v=20261204-playability111c"></script>
 <script src="exo-systems.js?v=20261204-playability111c"></script>
-  <script src="exo-guidance.js?v=20261204-playability111c"></script>
-  <script src="exo-hud.js?v=20261204-playability111c"></script>
+  <script src="exo-guidance.js?v=20261219-living114"></script>
+  <script src="exo-field-ui.js?v=20261219-delivery115"></script>
+  <script src="exo-field-chart.js?v=20261219-living114"></script>
+  <script src="exo-valley-story.js?v=20261219-delivery115"></script>
+  <script src="exo-valley-actors.js?v=20261219-delivery115"></script>
+  <script src="exo-delivery.js?v=20261219-delivery115"></script>
+  <script src="exo-valley.js?v=20261219-delivery115"></script>
+  <script src="exo-hud.js?v=20261219-delivery115"></script>
   <script src="exo-hud-quiet.js?v=20261123-opening107"></script>
   <script src="exo-fpv.js?v=20261111-cockpit104"></script>
   <script src="exo-save-ui.js?v=20261204-playability111c"></script>
   <script src="exo-playtest-report.js?v=20261204-playability111c"></script>
-  <script src="exo-shell.js?v=20261204-playability111c"></script>
-<script src="exo-ambience.js?v=20261123-opening109"></script>
-<script src="expedition.js?v=20261204-playability111c"></script>
+  <script src="exo-shell.js?v=20261219-delivery115"></script>
+<script src="exo-ambience.js?v=20261219-delivery115"></script>
+<script src="expedition.js?v=20261219-delivery115"></script>
   <script src="exo-profile.js?v=20261123-opening107"></script>
 </body>
 </html>

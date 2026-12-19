@@ -3,42 +3,196 @@
 const ExoFieldStory=(()=>{
  const KEY='exo-field-story-v1',relay={x:5200,y:12230,radius:170,name:'断帆山 · 失联中继'},refuge={x:4284,y:6406};
  const bearing=((Math.atan2(refuge.x-relay.x,-(refuge.y-relay.y))*180/Math.PI)+360)%360;
- let state={heard:[],relayYaw:90,relayPower:false,relayBattery:false,relayComplete:false},queue=[],caption=null,captionUntil=0,root=null,relayPanel=null,last='',lastPanel='';
- try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v){state.heard=Array.isArray(v.heard)?v.heard.filter(x=>typeof x==='string'):[];state.relayYaw=Number.isFinite(v.relayYaw)?((v.relayYaw%360)+360)%360:90;for(const k of ['relayPower','relayBattery','relayComplete'])state[k]=v[k]===true;}}catch{}
- state.relayPower=state.relayBattery;
- const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}};
+ let state={heard:[],relayYaw:90,relayPower:false,relayBattery:false,relayComplete:false};
  const scenes={
-  power:[['AEGIS','备用电源接通。主频道没有回应。'],['短波杂音','……咚。咚。']],
-  escaped:[['AEGIS','谷口还有灯。沿车辙走，别走进碎石坡。'],['陆寻','前面那盏灭了。左边的检修包里，也许还有电池。']],
-  washout:[['AEGIS','停一下。地图上的路已经塌了。'],['陆寻','那就先信眼前的路。东侧有灯。']],
-  mother:[['陆寻','母亲走的时候说，三年就回来。'],['陆寻','我把照片放回侧袋。十五年了，先找到活着的人。']],
-  captain:[['沈砚 · 残留讯号','如果下面还有人，把他们带回有光的地方。'],['AEGIS','这不是实时呼叫。录音停在逃生舱被锁上的那一刻。']],
-  refuge:[['老林','听见脚步了。别关机，让我看看你的瞄准架。'],['老林','东侧接驳坪有几台守卫。先试几枪，把偏差带回来。']],
-  stabilizer:[['老林','站稳。最后一颗螺栓……好了。'],['老林','南线中继又断了。河对岸的山脊上有天线，替我把它转回 K–09。'],['AEGIS','旧桥还在。浅滩和碎石坡要先测，别再相信旧地图。']],
-  south:[['老林 · 短波','我在维修间守着。把山上的天线接回来，南线的人才能找到我们。']],
-  arrival:[['AEGIS','天线偏离了 K–09。先接通电源，再慢慢调整朝向。']],
-  linked:[['K–09 · 老林','收到了。你的声音很清楚。'],['老林','我会把南线的人往灯下引。回来吧，维修间给你留了位置。']]
+  power:[['AEGIS','备用电源接通。主频道无应答。'],['短波杂音','……咚。咚。']],
+  escaped:[['AEGIS','左边检修包里有电池。拿上，沿青灯走。']],
+  washout:[['AEGIS','停车。前方路面塌陷。'],['陆寻','地图上还好好的……往东绕，跟着灯走。']],
+  mother:[
+   ['陆寻','七岁那年，我踩着爸的工具箱看海。冰棍化了一手。'],
+   ['林遥 · 回忆','小寻，拉钩。三个地球年，妈妈就回来。'],
+   ['陆寻','我在日历背面圈了个“以后”。妈，十五年了。']
+  ],
+  captain:[
+   ['沈砚 · 舰队录音','如果下面还有人，把他们带回有光的地方。'],
+   ['陆寻','他从外面锁上舱盖。我以为他还有话要说。'],
+   ['陆寻','又倒回去了。玻璃那头，他一直举着手。']
+  ],
+  refuge:[['老林','别熄火，让我听听……你这瞄准架，跑起来准往一边偏。'],['老林','接驳口还有人过不来。去东边试几枪，远的近的都给我留个数。']],
+  model:[['陆寻','修正装好了。拿刚才那几枪再验一遍？'],['老林','那几枪它都学过了。换个距离，再打几枪。这回只记成绩，别拿去教它。']],
+  defense:[['老林','路清了！开门……慢点儿，一个一个过。'],['陆寻','老林，你那边好吵。'],['老林','听见了吧？都是刚才堵在门外的人。']],
+  stabilizer:[['老林','别动，还差半圈……好了。再抬一下左臂试试。'],['AEGIS','稳定架已接入。能量恢复速度提高 10%。']],
+  south:[['老林 · 短波','过旧桥，上断帆山。把天线转回 K–09，南线的人才能听见咱们。']],
+  arrival:[['AEGIS','天线偏离 K–09。先接通电源，再转到接收灯最亮的位置。']],
+  linked:[['K–09 · 老林','陆寻？……哎，这回听清了。'],['老林','我去给南线的人指路。你回来时，敲两下门就行。']]
  };
+ function scene(id){return Object.hasOwn(scenes,id)?scenes[id].map(row=>[...row]):[];}
+ const important=new Set(['mother','captain','refuge','model','defense','stabilizer','linked']);
+ const MAX_LOG=96,MAX_QUEUE=24;
+ let queue=[],caption=null,root=null,relayPanel=null,lastPanel='',lastTime=null,shown=null;
+ const transcript=[];
+ const same=(a,b)=>a?.speaker===b.speaker&&a?.text===b.text;
+ const copy=line=>({speaker:line.speaker,text:line.text,...(line.scene==='roll'?{scene:'roll'}:{})});
+ function line(speaker,text){
+  if(typeof speaker!=='string'||typeof text!=='string'||speaker.length>48||text.length>320)return null;
+  speaker=speaker.trim();text=text.trim();
+  return speaker&&text?{speaker,text}:null;
+ }
+ function append(row){
+  if(!row||same(transcript.at(-1),row))return false;
+  transcript.push(copy(row));if(transcript.length>MAX_LOG)transcript.shift();
+  return true;
+ }
+ function loadRows(rows,limit){
+  if(!Array.isArray(rows))return;
+  for(const row of rows.slice(-limit)){
+   const entry=line(row?.speaker,row?.text);
+   if(entry&&row.scene==='roll')entry.scene='roll';
+   append(entry);
+  }
+ }
+ function save(){
+  // Keep the existing save key. If the player exits between two replies,
+  // the rest of that scene is available in the log on their next visit.
+  const pending=queue.filter(row=>row.essential&&!row.logged).map(copy);
+  try{localStorage.setItem(KEY,JSON.stringify({...state,transcript,pending}));}catch{}
+ }
+ try{
+  const v=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(v){
+   if(Array.isArray(v.heard))state.heard=[...new Set(v.heard.slice(-128).filter(x=>typeof x==='string'&&x.length<80))];
+   state.relayYaw=Number.isFinite(v.relayYaw)?((v.relayYaw%360)+360)%360:90;
+   for(const k of ['relayPower','relayBattery','relayComplete'])state[k]=v[k]===true;
+   loadRows(v.transcript,MAX_LOG);
+   loadRows(v.pending,MAX_QUEUE);
+  }
+ }catch{}
+ state.relayPower=state.relayBattery;
  let batteryReader=null,temporaryPower=false;
  const batteryPresent=()=>batteryReader?batteryReader():state.relayBattery;
  const relayPowered=()=>batteryReader?batteryPresent()||temporaryPower:state.relayPower;
- const duration=text=>Math.min(6500,Math.max(3200,text.length*130));
- function enqueue(speaker,text){const at=Math.max(performance.now(),queue.at(-1)?.until||captionUntil);queue.push({speaker,text,at,until:at+duration(text)});}
- function say(id,once=true){if(once&&state.heard.includes(id))return false;const rows=scenes[id];if(!rows)return false;if(once){state.heard.push(id);save();}for(const [speaker,text] of rows)enqueue(speaker,text);return true;}
- function cue(speaker,text,{replace=false}={}){if(replace)clear();enqueue(speaker,text);}
- function clear(){queue=[];caption=null;captionUntil=0;last='';if(root){root.hidden=true;root.classList.remove('is-fading');}}
- function mount(){const field=document.getElementById('exo-field');if(!field)return;if(root?.isConnected&&root.parentNode===field)return;root=document.createElement('aside');root.id='exo-live-radio';root.setAttribute('aria-live','polite');root.setAttribute('aria-label','短波通讯');root.hidden=true;field.appendChild(root);last='';}
- function update(dt,{unit,world,finished=false,reducedMotion=false,now=performance.now()}={}){
-  mount();if(!root)return;
-  if(finished&&!state.relayComplete)say('south');
-  if(finished&&!world.cave&&!world.interior&&Math.hypot(unit.x-relay.x,unit.y-relay.y)<350)say('arrival');
-  if(relayPanel?.isConnected&&(world.cave||world.interior||unit.flight||Math.hypot(unit.x-relay.x,unit.y-relay.y)>230))closeRelay();
-  if(caption&&now>=captionUntil)caption=null;
-  while(queue.length&&queue[0].until<=now)queue.shift();
-  if(!caption&&queue.length&&queue[0].at<=now){caption=queue.shift();captionUntil=caption.until;}
-  root.classList.toggle('is-fading',!!caption&&captionUntil-now<450);
-  const key=caption?caption.speaker+caption.text:'';if(key===last)return;last=key;root.hidden=!caption;
-  if(caption){root.innerHTML='<span class="live-radio-speaker"></span><p></p><i class="live-radio-wave" aria-hidden="true"></i>';root.querySelector('span').textContent=caption.speaker;root.querySelector('p').textContent=caption.text;}
+ const duration=text=>Math.min(10000,Math.max(3200,1050+text.length*120+(text.match(/[。！？……]/g)||[]).length*160));
+ function remember(speaker,text){
+  if(!append(line(speaker,text)))return false;
+  save();return true;
+ }
+ function enqueue(row){
+  if(!row||same(caption,row)||queue.some(r=>same(r,row)))return false;
+  if(queue.length>=MAX_QUEUE){
+   const stale=queue.findIndex(r=>!r.essential&&!r.replay);
+   if(stale>=0)queue.splice(stale,1);
+   else if(!row.essential)return false;
+   else{const oldest=queue.shift();if(!oldest.logged)append(oldest);}
+  }
+  queue.push(row);return true;
+ }
+ function say(id,once=true){
+  if(!Object.hasOwn(scenes,id)||once&&state.heard.includes(id))return false;
+  const essential=important.has(id);
+  for(const [speaker,text] of scenes[id])enqueue({speaker,text,scene:id,source:'campaign',essential});
+  if(once)state.heard.push(id);
+  if(once||essential)save();
+  return true;
+ }
+ function cue(speaker,text,options={}){
+  const row=line(speaker,text);if(!row)return false;
+  const {source='field',replace=false,essential=source==='field'&&!replace&&(speaker==='陆寻'||speaker==='老林')}=options;
+  if(replace){
+   // Holding the same interaction must not restart an identical line.
+   if(same(caption,row)&&(!options.source||source===caption.source))return false;
+   clear(options.source);
+  }
+  const added=enqueue({...row,source,scene:options.scene||null,essential});
+  if(added&&essential)save();
+  return added;
+ }
+ function hide(){
+  lastTime=null;shown=null;
+  if(root&&!root.hidden){root.hidden=true;root.classList.remove('is-fading');}
+ }
+ function clear(source,keepEssential=false){
+  const removes=row=>(!source||row.source===source)&&(!keepEssential||!row.essential);
+  let dirty=false;
+  queue=queue.filter(row=>{
+   if(!removes(row))return true;
+   if(row.essential&&!row.logged){append(row);dirty=true;}
+   return false;
+  });
+  if(caption&&removes(caption)){caption=null;hide();}
+  if(dirty)save();
+ }
+ function retireHint(scene){
+  const stale=row=>row?.source==='campaign'&&row.scene===scene;
+  queue=queue.filter(row=>!stale(row));
+  if(stale(caption)){caption=null;hide();}
+ }
+ function replay(index){
+  if(!Number.isInteger(index)||index<0||index>=transcript.length)return false;
+  const row=transcript[index];
+  // Interrupt for review, then resume the exchange without logging it twice.
+  clear('replay');
+  if(caption&&!same(caption,row))queue.unshift(caption);
+  caption=null;hide();
+  const id=Object.keys(scenes).find(id=>scenes[id].some(([speaker,text])=>row.speaker===speaker&&row.text===text));
+  queue.unshift({...row,source:'replay',scene:row.scene||id||null,replay:true,logged:true});
+  return true;
+ }
+ function panelBlocksSpeech(){
+  return document.hidden||document.getElementById('modal')?.open||relayPanel?.isConnected||
+   document.getElementById('exo-survey-console')?.isConnected||
+   (typeof ExoLampWiring!=='undefined'&&ExoLampWiring.open);
+ }
+ function speaking(){return !!(caption&&shown===caption&&root?.isConnected&&!root.hidden&&!panelBlocksSpeech());}
+ function advance(){
+  if(!speaking())return false;
+  caption=null;hide();return true;
+ }
+ function mount(){
+  const field=document.getElementById('exo-field');if(!field)return false;
+  if(root?.isConnected&&root.parentNode===field)return true;
+  hide();
+  root=document.createElement('aside');root.id='exo-live-radio';
+  root.setAttribute('aria-live','polite');root.setAttribute('aria-atomic','true');
+  root.setAttribute('aria-label','短波通讯');root.hidden=true;
+  root.innerHTML='<span class="live-radio-speaker"></span><p></p><i class="live-radio-wave" aria-hidden="true"></i>';
+  field.appendChild(root);return true;
+ }
+ // The animation loop can stop entirely in a background tab. Break the
+ // timestamp chain on visibility changes, even if no paused frame arrives.
+ if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',hide);
+ function update(dt,{unit,world,finished=false,reducedMotion=false,now=performance.now(),paused=false,loading=false,combat=false}={}){
+  if(!mount()){hide();return;}
+  const outdoors=world&&unit&&!world.cave&&!world.interior;
+  const range=outdoors?Math.hypot(unit.x-relay.x,unit.y-relay.y):Infinity;
+  if(relayPanel?.isConnected&&(!outdoors||unit.flight||range>230))closeRelay();
+  if(paused||loading||combat||panelBlocksSpeech()){hide();return;}
+  if(finished&&!state.relayComplete){
+   if(range<350&&!state.heard.includes('arrival'))retireHint('south');
+   say(range<350?'arrival':'south');
+  }
+  // Charge only time on screen. A long frame may finish the visible line,
+  // never lines that the player has not had a chance to see yet.
+  if(caption){
+   if(lastTime===null)caption.left=Math.max(1550,caption.left);
+   else caption.left-=Math.max(0,now-lastTime);
+   if(caption.left<=0)caption=null;
+  }
+  lastTime=now;
+  if(!caption&&queue.length){
+   caption=queue.shift();
+   caption.left=Math.max(1550,caption.left??duration(caption.text));
+   if(!caption.logged){
+    caption.logged=true;
+    if(append(caption)||caption.essential)save();
+   }
+  }
+  if(!caption){hide();return;}
+  if(shown!==caption){
+   root.querySelector('.live-radio-speaker').textContent=caption.speaker;
+   root.querySelector('p').textContent=caption.text;
+   root.hidden=false;shown=caption;
+  }
+  root.classList.toggle('is-fading',!reducedMotion&&caption.left<450);
  }
  function objective(){if(state.relayComplete&&typeof ExoSurvey!=='undefined')return ExoSurvey.objective();return state.relayComplete?{id:'homeward',title:'南线有了回应',instruction:'K–09 已收到你的讯号。可以回维修间，也可以沿支路寻找还没亮起的灯。',action:'explore',label:'回到旅途中',point:null,finished:true}:{id:'relay',title:'让南线听见我们',instruction:'沿旧桥和山路登上断帆山，把失联的天线转回 K–09。危险近路可以先派探测车。',action:'relay',label:'接通山脊中继',point:{...relay},x:relay.x,y:relay.y,radius:relay.radius,finished:false};}
  const signal=()=>Math.max(0,Math.cos((state.relayYaw-bearing)*Math.PI/180));
@@ -49,8 +203,11 @@ const ExoFieldStory=(()=>{
  function updateSignal(){if(!relayPanel?.isConnected)return;const find=id=>relayPanel.querySelector('#'+id),input=find('relay-bearing');if(input)input.value=state.relayYaw;find('relay-angle').textContent=Math.round(state.relayYaw)+'°';find('relay-signal-bar').style.width=(relayPowered()?signal()*100:0)+'%';find('relay-signal-text').textContent=!relayPowered()?'未通电':signal()>.97?'K–09 载波稳定，可以呼叫。':signal()>.7?'听见载波了，再慢慢调整。':'只有杂音。维修间在山脊的北偏西方向。';find('relay-transmit').disabled=!relayPowered()||signal()<.97||state.relayComplete;}
  function turn(degrees){if(!Number.isFinite(degrees))return;state.relayYaw=((degrees%360)+360)%360;save();drawRelay();}
  function power(battery=false){temporaryPower=!battery;if(!batteryReader){state.relayPower=true;if(battery)state.relayBattery=true;save();}drawRelay();}
- function transmit(){if(!relayPowered()||signal()<.97||state.relayComplete)return false;state.relayComplete=true;save();say('linked');drawRelay();return true;}
+ function transmit(){if(!relayPowered()||signal()<.97||state.relayComplete)return false;state.relayComplete=true;retireHint('south');retireHint('arrival');say('linked');drawRelay();return true;}
  function closeRelay(){relayPanel?.remove();relayPanel=null;temporaryPower=false;if(!batteryReader&&!state.relayBattery){state.relayPower=false;save();}}
- return {relay,bearing,bindBattery(fn){batteryReader=fn;},say,cue,clear,update,objective,openRelay,closeRelay,drawRelay,turn,power,transmit,signal,get speaking(){return !!caption;},get panelOpen(){return !!relayPanel?.isConnected;},get state(){return {...state,relayBattery:batteryPresent(),relayPower:relayPowered(),heard:[...state.heard]};}};
+ return {relay,bearing,scene,remember,replay,advance,
+   get transcript(){return transcript.map(copy);},
+   get current(){return speaking()?{...copy(caption),scene:caption.scene,source:caption.source}:null;},
+   bindBattery(fn){batteryReader=fn;},say,cue,clear,update,objective,openRelay,closeRelay,drawRelay,turn,power,transmit,signal,get speaking(){return speaking();},get panelOpen(){return !!relayPanel?.isConnected;},get state(){return {...state,relayBattery:batteryPresent(),relayPower:relayPowered(),heard:[...state.heard]};}};
 })();
 if(typeof module!=='undefined')module.exports=ExoFieldStory;

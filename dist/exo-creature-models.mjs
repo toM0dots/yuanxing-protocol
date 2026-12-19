@@ -1,7 +1,7 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {indexExactGeometry} from './exo-render-optimization.mjs?v=20261110-armory1';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
-import {faunaMaterial,applyFaunaScan} from './exo-fauna-surface.mjs?v=20261106-fauna81';
+import {faunaMaterial,applyFaunaScan} from './exo-fauna-surface.mjs?v=20261219-living114';
 
 // Original editable creature anatomy, revision75: smooth sculpted volumes,
 // articulated convex limbs, thoracic sclerites and biological cuticle maps.
@@ -406,7 +406,7 @@ export function createCreature(level = 1, lowDetail = false) {
   const privateMaterials = [];
   root.traverse(o => { if (o.isMesh && o.userData.materialRole === 'glow') {o.material=o.material.clone();privateMaterials.push(o.material);} });
   const legs=spec.legs.map((def,i)=>{const g=root.getObjectByName(`leg_${i}`);return {root:g,upper:g.getObjectByName('upper'),lower:g.getObjectByName('lower'),hip:root.getObjectByName(`hip_${i}`),def,world:null,from:new T.Vector3(),to:new T.Vector3(),foot:new T.Vector3(),knee:new T.Vector3(),swing:false,swingT:0,lastPhase:0};});
-  return {root,body,legs,level,spec,lowDetail,skin,head:root.getObjectByName('head'),tail:root.getObjectByName('tail'),turret:root.getObjectByName('turret'),sacs:root.getObjectByName('sacs'),arms:body.children.filter(o=>o.name.startsWith('arm_')),jaws:[],distance:0,heading:null,lastTime:null,lastPosition:null,
+  return {root,body,legs,level,spec,lowDetail,skin,sensors:privateMaterials,head:root.getObjectByName('head'),tail:root.getObjectByName('tail'),turret:root.getObjectByName('turret'),sacs:root.getObjectByName('sacs'),arms:body.children.filter(o=>o.name.startsWith('arm_')),jaws:[],distance:0,heading:null,lastTime:null,lastPosition:null,
     dispose(){root.removeFromParent();privateMaterials.forEach(m=>m.dispose());skin?.dispose();}};
 }
 
@@ -426,7 +426,29 @@ function poseLeg(leg, hip, foot, bend) {
 
 // ground may be the old numeric center height or an elevation(x, gameY)
 // callback. Callback mode plants every toe on its own terrain sample.
-export function poseCreature(rig,e,u,time,ground) {
+// Only per-rig cloned organs change colour. Recovery, mortal collapse and
+// authored encounters keep their normal telegraphs, with no new light passes.
+const perceptionTint={
+ patrol:new T.Color(0x4eb4a9),alert:new T.Color(0xffad42),
+ search:new T.Color(0xffbd5b),lure:new T.Color(0x54bffe),chase:new T.Color(0xff6936)
+};
+function poseSensors(rig,e,time,brace,impulse,reduced,collapse=null){
+ const sense=e.sense,tag=sense?.state,source=glows[rig.level-1];
+ const active=collapse===null&&sense&&perceptionTint[tag];
+ const attention=active?clamp(finite(sense.alert)):0;
+ const level=tag==='chase'?.98:tag==='alert'?.49+.52*attention:tag==='search'?.39+.31*attention:tag==='lure'?.65:.21+.23*attention;
+ const pulse=active&&!reduced&&(tag==='alert'||tag==='search'||tag==='lure')?.075*Math.sin(time*3.1+finite(e.id)):0;
+ for(const lens of rig.sensors){
+  lens.color.copy(source.color);
+  lens.emissive.copy(source.emissive);
+  if(active){
+   lens.color.lerp(active,.26);
+   lens.emissive.lerp(active,tag==='patrol'?.44:.92);
+  }
+  lens.emissiveIntensity=collapse!==null?.28*(1-collapse):(active?level+pulse:.28)+brace*.48+impulse*.7;
+ }
+}
+export function poseCreature(rig,e,u,time,ground,reduced=false) {
   time=finite(time);const dt=rig.lastTime===null?1/60:clamp(time-rig.lastTime,0,.1);rig.lastTime=time;
   const sample=typeof ground==='function'?(x,z)=>finite(ground(x,z)) : ()=>finite(ground);
   const position=new T.Vector3(finite(e.x),sample(e.x,e.y)+finite(e.jumpZ),finite(e.y));
@@ -438,7 +460,8 @@ export function poseCreature(rig,e,u,time,ground) {
   const durations={windup:.7,dash:.5,release:.25,recover:.65},duration=Math.max(.001,finite(a?.duration,durations[phase]||.7)),p=clamp(1-finite(a?.time,duration)/duration);
   const brace=windup?smooth(p):recover?(1-smooth(p))*.35:0,impulse=release?Math.exp(-p*6):dash?1:0;
   const vx=finite(e.vx),vz=finite(e.vy),speed=Math.hypot(vx,vz),moving=speed>1.5||delta>.01;
-  const target=a?.target||(e.state==='chase'?u:null);
+  const attention=e.sense,point=attention?.state!=='patrol'&&Number.isFinite(attention?.x)&&Number.isFinite(attention?.y)?attention:null;
+  const target=a?.target||point||(e.state==='chase'&&!attention?.covered?u:null);
   let desired=rig.heading??0;
   if(target&&Math.hypot(target.x-e.x,target.y-e.y)>.1)desired=Math.atan2(-(target.x-e.x),-(target.y-e.y));
   else if(moving)desired=Math.atan2(-vx,-vz);
@@ -454,7 +477,7 @@ export function poseCreature(rig,e,u,time,ground) {
    if(rig.head)rig.head.rotation.x=.30*collapse;
    if(rig.tail)rig.tail.rotation.y=side*.35*collapse;
    for(const arm of rig.arms){arm.rotation.x=.7*collapse;arm.rotation.z=Math.sign(arm.position.x)*.4*collapse;}
-   rig.root.traverse(o=>{if(o.isMesh&&o.userData.materialRole==='glow')o.material.emissiveIntensity=.28*(1-collapse);});
+   poseSensors(rig,e,time,0,0,reduced,collapse);
    rig.root.updateMatrixWorld(true);const inverse=rig.root.matrixWorld.clone().invert();
    for(const leg of rig.legs){const hip=leg.hip.getWorldPosition(new T.Vector3()).applyMatrix4(inverse),foot=v3(leg.def.foot);foot.x+=leg.def.side*collapse*12;foot.z+=collapse*(leg.def.offset<.5?9:-9);const world=foot.clone().applyMatrix4(rig.root.matrixWorld);world.y=sample(world.x,world.z)+1;poseLeg(leg,hip,world.applyMatrix4(inverse),v3(leg.def.knee));leg.world=null;}
    rig.root.updateMatrixWorld(true);rig.skin?.sync();return;
@@ -470,6 +493,7 @@ export function poseCreature(rig,e,u,time,ground) {
   rig.body.rotation.z=T.MathUtils.lerp(rig.body.rotation.z,(moving?Math.sin(gait*TAU)*.018:0)-hitSide*envelope*.16,follow);
   rig.body.rotation.y=T.MathUtils.lerp(rig.body.rotation.y,rig.level===4?-.24*brace+(release?.48*impulse:0):0,follow);
   if(rig.head) {rig.head.rotation.x=T.MathUtils.lerp(rig.head.rotation.x,(rig.level===2?.39:-.16)*brace+(release?-.13*impulse:0),follow);rig.head.rotation.y=rig.level===1?Math.sin(time*.8+finite(e.id))*.025:0;}
+  if(!reduced&&attention?.state==='search'&&!a&&rig.head)rig.head.rotation.y+=Math.sin(time*2.32+finite(e.id))*.21;
   if(rig.tail)rig.tail.rotation.y=Math.sin(gait*TAU*.5+time*.2)*.1;
   if(rig.turret) {rig.turret.rotation.x=.16*brace-.22*impulse;rig.turret.position.y=59-impulse*4;}
   if(rig.sacs) {rig.sacs.scale.setScalar(1+.015*brace-.022*impulse);rig.sacs.position.y=-64*(rig.sacs.scale.y-1);}
@@ -480,7 +504,8 @@ export function poseCreature(rig,e,u,time,ground) {
     arm.rotation.y=T.MathUtils.lerp(arm.rotation.y,side*(-.25*brace+.6*impulse),follow);
     forearm.rotation.x=T.MathUtils.lerp(forearm.rotation.x,-.3*brace+.4*impulse,follow);
   }
-  rig.root.traverse(o=>{if(o.name.startsWith('jaw_'))o.rotation.y=Math.sign(o.position.x)*(.07+.18*brace+.25*impulse);if(o.isMesh&&o.userData.materialRole==='glow')o.material.emissiveIntensity=.28+brace*.48+impulse*.7;});
+  rig.root.traverse(o=>{if(o.name.startsWith('jaw_'))o.rotation.y=Math.sign(o.position.x)*(.07+.18*brace+.25*impulse);});
+  poseSensors(rig,e,time,brace,impulse,reduced);
   rig.root.updateMatrixWorld(true);
   const inverse=rig.root.matrixWorld.clone().invert(),airborne=finite(e.jumpZ)>2;
   for(const leg of rig.legs) {

@@ -7,15 +7,20 @@ function plantMaterial(material,clock,{wind=0,wood=false,ground=false,focus=null
  material.userData.skipDepthPrepass=true;material.alphaToCoverage=true;
  material.onBeforeCompile=s=>{
   s.uniforms.floraTime=clock;if(focus)s.uniforms.floraFocus=focus;if(range)s.uniforms.floraRange=range;
-  s.vertexShader='attribute float groveFade;attribute float barkPale;varying float groveOpacity;varying float paleBark;varying vec3 plantWorld;uniform float floraTime;\n'+s.vertexShader;
+  s.vertexShader='attribute float groveFade;attribute float barkPale;varying float groveOpacity;varying float paleBark;varying vec3 plantWorld;varying vec2 plantLayer;uniform float floraTime;\n'+s.vertexShader;
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 groveOpacity=groveFade;paleBark=barkPale;
 plantWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+// A connected dry-weather gradient across each grove. Use the rooted
+// instance, not the moving leaf, for the slow colour and wind modulation.
+vec2 plantedAt=instanceMatrix[3].xz;
+float groveWater=.5+.29*sin(plantedAt.x*.0066+plantedAt.y*.0103)+.21*cos(plantedAt.y*.021-plantedAt.x*.013);
+plantLayer=vec2(clamp(position.y*${ground?(material.map?'.034':'.059'):'1.'},0.,1.),groveWater);
 float windPhase=floraTime*1.15+plantWorld.x*.017+plantWorld.z*.009;
-float bend=${ground?'min(1.,position.y/14.)':'smoothstep(.25,1.05,position.y)'};
+float bend=${ground?'clamp(position.y/14.,0.,1.)':'smoothstep(.25,1.05,position.y)'}*(.76+.24*groveWater);
 transformed.x+=${wind.toFixed(4)}*bend*(sin(windPhase)+.35*sin(windPhase*1.7+position.y*3.));
 transformed.z+=${(wind*.45).toFixed(4)}*bend*sin(windPhase*.79+1.3);`);
-  s.fragmentShader=(focus?'uniform vec3 floraFocus;':'')+(range?'uniform float floraRange;':'')+'varying float groveOpacity;varying float paleBark;varying vec3 plantWorld;\n'+s.fragmentShader;
+  s.fragmentShader=(focus?'uniform vec3 floraFocus;':'')+(range?'uniform float floraRange;':'')+'varying float groveOpacity;varying float paleBark;varying vec3 plantWorld;varying vec2 plantLayer;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
 
 float plantFade=groveOpacity${ground?'*(1.-smoothstep(floraRange*.661,floraRange,distance(cameraPosition.xz,plantWorld.xz)))':''};
@@ -34,29 +39,49 @@ diffuseColor.a*=plantFade;`);
   // reverse side from turning into black spikes under the hemisphere light.
   if(ground)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;');
   if(wood)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-float barkScar=smoothstep(.86,.97,sin(plantWorld.y*.37+sin(plantWorld.x*.25)*1.8)*.5+.5);
-vec3 birch=mix(vec3(.62,.63,.54),vec3(.19,.21,.17),barkScar*.75);
-diffuseColor.rgb=mix(diffuseColor.rgb,birch*(.78+.22*diffuseColor.r),paleBark*.90);
-float dampFoot=0.;
-#ifdef USE_MAP
-dampFoot=1.-smoothstep(0.,32.,vMapUv.y*12.);
+float barkScar=smoothstep(.85,.97,sin(plantWorld.y*.37+sin(plantWorld.x*.25)*1.8)*.5+.5);
+vec3 birch=mix(vec3(.54,.52,.426),vec3(.122,.118,.089),barkScar*.81);
+// Preserve the actual bark grain through the pale bands.
+float barkValue=dot(diffuseColor.rgb,vec3(.21,.72,.07));
+diffuseColor.rgb=mix(diffuseColor.rgb,birch*clamp(.63+1.65*barkValue,.63,1.21),paleBark*.85);
+float dampFoot=1.-smoothstep(.03,.31,plantLayer.x);
+float mossSide=smoothstep(.12,.76,plantLayer.y*.45+.27+barkValue*.55+.14*sin(plantWorld.z*.23));
+float mossBed=dampFoot*mossSide;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.086,.033)*(.65+1.55*barkValue),mossBed*.7);
+diffuseColor.rgb*=1.-dampFoot*.24;`);
+  else{
+   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+// Blades darken into damp roots. Exposed grass tips bleach first in the
+// drier parts of the grove. The same variation extends into canopy edges.
+float plantTip=smoothstep(.08,.94,plantLayer.x);
+float grassAge=(1.-plantLayer.y)*smoothstep(.28,.97,plantLayer.x);
+vec3 bladeHue=mix(vec3(.73,.92,.82),vec3(1.18,.86,.55),grassAge*.72);
+diffuseColor.rgb*=bladeHue*mix(.49,1.10,plantTip);
+diffuseColor.rgb+=vec3(.009,.012,.002)*plantTip;`);
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`// A leaf transmits its green/yellow pigment at grazing backlight. Use
+// the real key vector and intensity, including when the sky is overcast.
+#if NUM_DIR_LIGHTS > 0
+float transmitted=clamp(dot(-directionalLights[0].direction,normalize(vViewPosition)),0.,1.);
+transmitted*=transmitted;
+vec3 leafScatter=mix(vec3(.49,.75,.23),vec3(.89,.63,.24),grassAge);
+outgoingLight+=diffuseColor.rgb*leafScatter*min(directionalLights[0].color,vec3(3.5))*
+  (.12+.26*plantTip)*transmitted;
 #endif
-diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.68,.82,.58),dampFoot*.14);`);
-  else s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-diffuseColor.rgb*=vec3(.88,1.02,.87);`);
+#include <opaque_fragment>`);
+  }
  };
- material.customProgramCacheKey=()=>`flora-v92-lens-${wind}-${wood}-${ground}`;
+ material.customProgramCacheKey=()=>`flora-v114-pigment-${wind}-${wood}-${ground}-${!!material.map}`;
 }
 
 export function createBiomes(scene,W,maps={}){
  const root=new T.Group();root.name='Natural woodland / mixed canopy, clearings and meadow';scene.add(root);
  const tex=biomeTextures(),clock={value:0},focus={value:new T.Vector3()},range={value:1150},atlas=maps['foliage-atlas']||tex.leaves;
  atlas.minFilter=T.LinearMipmapLinearFilter;atlas.magFilter=T.LinearFilter;atlas.anisotropy=4;
- const bark=new T.MeshStandardMaterial({name:'Woodland / scanned bark and birch scars',color:0xc6c0a9,roughness:1,map:maps['bark-color']||null,normalMap:maps['bark-normal']||null,normalScale:new T.Vector2(.55,.55),roughnessMap:maps['bark-roughness']||null,vertexColors:true});
- const foliage=new T.MeshStandardMaterial({name:'Woodland / botanical leaf and needle cutouts',map:atlas,color:0xe4e8cf,alphaTest:.38,side:T.DoubleSide,roughness:.89,metalness:0,vertexColors:true,emissive:0x20291a,emissiveIntensity:.20});
- const grassMat=new T.MeshStandardMaterial({name:'Meadow / fine curved blades and seed heads',color:0x819560,roughness:.95,side:T.DoubleSide,vertexColors:true});
+ const bark=new T.MeshStandardMaterial({name:'Woodland / scanned bark and birch scars',color:0xc6c0a9,roughness:1,map:maps['bark-color']||null,normalMap:maps['bark-normal']||null,normalScale:new T.Vector2(.78,.78),roughnessMap:maps['bark-roughness']||null,vertexColors:true});
+ const foliage=new T.MeshStandardMaterial({name:'Woodland / botanical leaf and needle cutouts',map:atlas,color:0xe4e8cf,alphaTest:.38,side:T.DoubleSide,roughness:.89,metalness:0,vertexColors:true,emissive:0x345029,emissiveIntensity:.086});
+ const grassMat=new T.MeshStandardMaterial({name:'Meadow / fine curved blades and seed heads',color:0xa4ba73,roughness:.83,side:T.DoubleSide,vertexColors:true});
  const underMat=foliage.clone();underMat.name='Woodland / ferns and loose understory';
- plantMaterial(bark,clock,{wood:true,focus});plantMaterial(foliage,clock,{wind:.0045,focus});plantMaterial(grassMat,clock,{wind:.65,ground:true,range});plantMaterial(underMat,clock,{wind:.32,ground:true,range});
+ plantMaterial(bark,clock,{wood:true,focus});plantMaterial(foliage,clock,{wind:.0045,focus});plantMaterial(grassMat,clock,{wind:1.64,ground:true,range});plantMaterial(underMat,clock,{wind:.32,ground:true,range});
  function instance(geo,material,count,name,shadow=false){const m=new T.InstancedMesh(indexExactGeometry(geo),material,count);m.geometry.setAttribute('groveFade',new T.InstancedBufferAttribute(new Float32Array(count).fill(1),1));m.name=name;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.castShadow=shadow;m.receiveShadow=true;m.count=0;root.add(m);return m;}
  const sets=Array.from({length:8},(_,i)=>{const g=treeGeometry(i);return {wood:instance(g.wood,bark,240,'Woodland / '+g.species+' trunk '+i,true),leaf:instance(g.leaf,foliage,240,'Woodland / '+g.species+' canopy '+i)};});
  const treeBounds=sets.map(s=>{s.wood.geometry.computeBoundingBox();s.leaf.geometry.computeBoundingBox();return s.wood.geometry.boundingBox.clone().union(s.leaf.geometry.boundingBox).getBoundingSphere(new T.Sphere());});
@@ -80,9 +105,24 @@ export function createBiomes(scene,W,maps={}){
  }
  function allowed(x,y,padding=0){return !(typeof ExoWreckWorld!=='undefined'&&ExoWreckWorld.influence(x,y)>.65)&&W.roadDistance(x,y)>70+padding&&!W.structures.some(s=>Math.abs(x-s.x)<s.w/2+65+padding&&Math.abs(y-s.y)<s.d/2+65+padding)&&!W.landmarks.some(p=>Math.hypot(x-p.x,y-p.y)<p.radius+35+padding)&&!(typeof ExoTrainingGround!=='undefined'&&ExoTrainingGround.reserved(x,y,25+padding))&&!(typeof ExoTerrainWilds!=='undefined'&&ExoTerrainWilds.reserved(x,y,25+padding));}
  function groundTile(gx,gy){const k=gx+','+gy;if(groundCache.has(k))return groundCache.get(k);const plants=[],x=gx*75,y=gy*75,b=W.biome(x+37,y+37);if(b.grass>.055&&W.slope(x+37,y+37)<.72){
-   for(let j=0;j<7;j++){const seed=gx*1723+gy*47+j*319,xx=x+rand(seed)*75,yy=y+rand(seed+7)*75,edge=T.MathUtils.smoothstep(W.roadDistance(xx,yy),70,205),density=b.grass*(.93-.56*b.woods)*(.25+.75*b.patch)*edge;
+   for(let j=0;j<7;j++){const seed=gx*1723+gy*47+j*319,xx=x+rand(seed)*75,yy=y+rand(seed+7)*75,edge=T.MathUtils.smoothstep(W.roadDistance(xx,yy),70,205),density=Math.max(b.grass,.55*(1.-T.MathUtils.smoothstep(Math.hypot(xx-2030,yy-9100),460,1730)))*(.93-.56*b.woods)*(.25+.75*b.patch)*edge;
     if(rand(seed+13)>density||!allowed(xx,yy))continue;const type=rand(seed+17)<.22+b.dry*.45?1:rand(seed+21)<.22?2:0;
-    plants.push({x:xx,y:yy,z:W.elevation(xx,yy)-.35,type,scale:.65+rand(seed+11)*.70,angle:rand(seed+3)*Math.PI*2,seed});
+    plants.push({x:xx,y:yy,z:W.elevation(xx,yy)-.35,type,scale:.83+rand(seed+11)*.74,angle:rand(seed+3)*Math.PI*2,seed});
+   }
+   // Small colonies grow in the moist gravel just beyond the tire grooves.
+   // Keep the navigable band, training plots and object clearances unchanged.
+   if(Math.hypot(x+37-2130,y+37-9060)<1480){
+    const rootSeed=gx*2237+gy*4217,px=x+rand(rootSeed+31)*75,pz=y+rand(rootSeed+13)*75;
+    const edge=W.roadDistance(px,pz);
+    if(edge>77&&edge<167&&rand(rootSeed+16)<.82&&W.slope(px,pz)<.52){
+     for(let i=0;i<5;i++){
+      const key=rootSeed+i*191,tx=px+(rand(key+23)-.5)*33,tz=pz+(rand(key+37)-.5)*33;
+      if(!allowed(tx,tz,6))continue;
+      const kind=i===0&&edge>99?3:i===1?1:rand(key+25)<.46?2:0;
+      plants.push({x:tx,y:tz,z:W.elevation(tx,tz)-.84,type:kind,
+       scale:(kind===3?.64:.78)+rand(key+30)*.55,angle:rand(key+3)*Math.PI*2,seed:key});
+     }
+    }
    }
    const seed=gx*3181+gy*733;if(rand(seed+5)<b.woods*.42){const xx=x+rand(seed+19)*75,yy=y+rand(seed+27)*75;if(allowed(xx,yy,45))plants.push({x:xx,y:yy,z:W.elevation(xx,yy)-.7,type:rand(seed+13)<.70?3:4,scale:.55+rand(seed+31)*1.10,angle:rand(seed+33)*Math.PI*2,seed});}
   }

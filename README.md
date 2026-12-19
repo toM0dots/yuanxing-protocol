@@ -2,9 +2,47 @@
 
 [Play the game](https://tom0dots.github.io/yuanxing-protocol/)
 
-A science-fiction exploration game with AI learning missions. Anyone can play from the link; no account or invitation is needed.
+A science-fiction exploration game with AI learning missions. Anyone can play from the link without an account or invitation.
 
-This repository contains the complete static game release **v111** (`20261204-playability111c`), including its models, textures, fonts and bundled asset attribution files.
+## Story delivery in v115
+
+The link above opens the public release. The local v115 build (`20261219-delivery115`) connects the cockpit, **再等一声** and the road to K–09 through the sound of two knocks.
+
+Choose **开始冒险** to hear the signal in the cockpit. Two strokes on screen carry the rhythm when sound is off. The second knock comes a little late. Answer with **E** or the on-screen control. Once outside, follow the amber marker to 阿满. Ask her who answered. She remembers whether you knocked back.
+
+Use **1** or **2** to choose a line or action. At the copper nest, press **1** twice with a pause between taps, or press **2** to listen. After connecting the shelter, find 小鱼 at the antenna. The register and the next conversation reflect what you did.
+
+Along the main road, the photograph and the intercom each unlock a keepsake. Select the image beside a transmission or open **N → 沿途记录** to examine it. Try the folded calendar behind the photograph. **Enter** advances a caption. **N** pauses to show recent shortwave messages, conversations and choices. Select **重放** to show a line again in the field. The game resumes the interrupted exchange. Story dialogue uses Chinese captions, visual cues and sound effects.
+
+### A shorter route into the valley
+
+Choose **自由探索**, walk forward with **W** until the prompt names 阿满, then press **E** or tap the prompt. Follow the amber diamonds to the recorder, the nest, the shelter and the antenna. Use **Y** or the second interaction button when someone stands near a main-story interaction. The field notes let you return to the main adventure. An unfinished cockpit sequence keeps its progress during the detour.
+
+Picking the public signal lights the shelter and restores armor and energy nearby. Picking the quiet signal reduces a successful decoy call from 8 energy to 4. Outside safe areas, aim the camera toward open ground beside a creature and press **L**. Break line of sight first if it is chasing you. Its indicator shows what it is doing. The four species respond differently to noise and cover.
+
+The new road surfaces use the actual trail network for wheel ruts and drainage. Local rainfall affects the armor, ground, sound and haze. Low quality keeps the wet surfaces and reduces geometry. Reduced motion suppresses falling rain and moving ripples.
+
+### Field layout
+
+Start with **自由探索** for free exploration, or **开始冒险** for the cockpit opening. Drag the scene to orbit EV–04. Press **G** to change view. Nearby lamps, stops and discoveries have a small diamond that can be clicked or tapped. **E** and the on-screen prompt still work. Actions that require holding a button retain that control.
+
+Click the compass or press **M** to preview the route. The main trail and the three detours have selectable markers. Selecting a preview keeps the current destination until you explicitly choose to track it. The small plus or minus on the compass changes its range. North stays fixed and the light cone turns with the camera.
+
+The sky, meadow shading and roadside flowers apply outdoors. The flowers use a single instanced mesh and thin out at Low quality. The terrain map is a static rendering of the ground data with live canvas markers. After changing the terrain, regenerate it with `node tools/field-relief.cjs`.
+
+### Portable build
+
+Run these commands from the repository root with a recent Node release. The single HTML file embeds the existing game modules, terrain worker, WebGL assets, fonts and video.
+
+```sh
+node tools/test.mjs
+node tools/portable-build.mjs ECHO9-v115.html
+node --experimental-vm-modules tools/verify-portable.mjs ECHO9-v115.html
+```
+
+An optional second argument to the build command supplies a directory of smaller archive WebPs with the original names. The review build uses the original pixel dimensions at WebP quality 84 for the 36 full gallery images. The original archive in `dist` is unchanged.
+
+Open the generated file in a modern browser with WebGL 2 and gzip decompression support. A local file has separate browser storage from the web edition. Use **设置 → 存档备份** to move a save between them. The verifier exercises the packaged scripts, worker, asset decoding and game loop in Node. Browser and GPU checks are separate.
 
 ## Playability and three-player test in v111
 

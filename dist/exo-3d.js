@@ -50,7 +50,7 @@ const Exo3D=(()=>{
   if(typeof ExoSystems!=='undefined')eye=ExoSystems.constrainCamera(target,eye,ExoWorld);
   const terrainAt=(x,y)=>Math.max(ExoWorld.elevation(Math.max(100,Math.min(ExoWorld.width-100,x)),Math.max(100,Math.min(ExoWorld.height-100,y))),c.flight&&typeof ExoCanyonV2!=='undefined'?(ExoCanyonV2.flightSurface?.(x,y)??-Infinity):-Infinity);
   // Shorten the boom at terrain instead of pitching the whole camera up a mountain.
-  const d=eye.map((v,i)=>v-target[i]),steps=Math.max(1,Math.ceil(Math.hypot(...d)/18)),rayClearance=24;
+  const d=eye.map((v,i)=>v-target[i]),steps=Math.max(1,Math.ceil(Math.hypot(...d)/18)),rayClearance=c.storyFrame?2:24;
   for(let i=1;i<=steps;i++){const t=i/steps,x=target[0]+d[0]*t,y=target[1]+d[1]*t,z=target[2]+d[2]*t;if(z<terrainAt(x,y)+rayClearance){const safe=Math.max(.001,(i-1)/steps);eye=target.map((v,k)=>v+d[k]*safe);break;}}
   if(typeof window!=='undefined'&&window.ExoPremium?.ready&&window.ExoPremium.constrainCamera)eye=window.ExoPremium.constrainCamera(target,eye);
   return {eye,target,terrainEye:terrainAt(eye[0],eye[1]),rayClearance};
