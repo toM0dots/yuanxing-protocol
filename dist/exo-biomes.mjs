@@ -55,15 +55,17 @@ diffuseColor.rgb*=1.-dampFoot*.24;`);
 // drier parts of the grove. The same variation extends into canopy edges.
 float plantTip=smoothstep(.08,.94,plantLayer.x);
 float grassAge=(1.-plantLayer.y)*smoothstep(.28,.97,plantLayer.x);
-vec3 bladeHue=mix(vec3(.73,.92,.82),vec3(1.18,.86,.55),grassAge*.72);
+vec3 bladeHue=mix(vec3(.59,.97,1.12),vec3(1.15,.65,.44),grassAge*.72);
 diffuseColor.rgb*=bladeHue*mix(.49,1.10,plantTip);
-diffuseColor.rgb+=vec3(.009,.012,.002)*plantTip;`);
+float chlorophyll=dot(diffuseColor.rgb,vec3(.22,.68,.1));
+diffuseColor.rgb=mix(diffuseColor.rgb,chlorophyll*mix(vec3(.34,.86,1.24),vec3(1.47,.57,.35),grassAge),.83);
+diffuseColor.rgb+=vec3(.003,.012,.013)*plantTip;`);
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`// A leaf transmits its green/yellow pigment at grazing backlight. Use
 // the real key vector and intensity, including when the sky is overcast.
 #if NUM_DIR_LIGHTS > 0
 float transmitted=clamp(dot(-directionalLights[0].direction,normalize(vViewPosition)),0.,1.);
 transmitted*=transmitted;
-vec3 leafScatter=mix(vec3(.49,.75,.23),vec3(.89,.63,.24),grassAge);
+vec3 leafScatter=mix(vec3(.32,.78,1.),vec3(.96,.53,.27),grassAge);
 outgoingLight+=diffuseColor.rgb*leafScatter*min(directionalLights[0].color,vec3(3.5))*
   (.12+.26*plantTip)*transmitted;
 #endif

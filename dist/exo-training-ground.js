@@ -51,7 +51,9 @@ const ExoTrainingGround = (() => {
   const story=typeof ExoStoryRoute!=='undefined'?ExoStoryRoute:null;
   if(story){
     Object.assign(campaign,{start:{...story.start},pod:{...story.pod},approach:story.approach});
-    campaign.shoulders=[{x:2350,y:9010,rx:720,ry:1260,height:570},{x:1420,y:8460,rx:650,ry:1150,height:430}];
+    campaign.shoulders=[{x:2480,y:9070,rx:640,ry:1100,height:391},
+      {x:1390,y:8480,rx:760,ry:1150,height:92},
+      {x:791,y:7695,rx:547,ry:560,height:196}];
     const offset=story.fireOffset,move=p=>{p.x+=offset.x;p.y+=offset.y;};
     fire.offset={...offset};for(const p of [fire.base,fire.spawn,fire.fieldOrigin,shelter,terminals[0]])move(p);
     fire.layouts=fire.layouts.map(([x,y,m])=>[x+offset.x,y+offset.y,m]);

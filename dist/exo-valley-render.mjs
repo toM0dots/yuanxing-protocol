@@ -48,7 +48,7 @@ function atelier(){
     hard:surface('Scuffed enamel',panel,.47,.32),
     face:surface('Skin and rubber',null,.82,0),
     shell:surface('Nacre / folded ridges',shell,.46,.14),
-    glass:surface('Smoked glass',null,.23,.4),
+    glass:surface('Pressure visor',null,.145,.61),
     glow:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),
     signal:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   };
@@ -93,7 +93,7 @@ function atelier(){
 function crew(parent,kit,radio){
   const {box,oval,pill,disc,contact}=kit;
   const body=joint(parent,0,0,0,radio?'小鱼 / 长波电台':'阿满 / 野外检修');
-  const jacket=radio?red:0xed651f,accent=radio?0xffceb1:amber;
+  const jacket=radio?0xac3925:0xcd5a1d,accent=radio?0xffceb1:amber;
   const legColor=radio?0x383949:navy;
   const pelvis=joint(body,0,21.25,0,'Hips'),torso=joint(pelvis,0,0,0,'Spine');
   contact(body,28,20);
@@ -134,51 +134,34 @@ function crew(parent,kit,radio){
   oval(torso,'suit',radio?0x952a2c:0xed641a,0,15.48,0,5.91,2.47,5.16);
   disc(torso,'hard',accent,0,16.14,0,5.44,.71,4.95);
   const head=joint(torso,0,20.42,-.44,'Gaze');
-  const skin=radio?0xd1936e:0xdba17e,hair=radio?0x762e21:0x2a2021;
-  oval(head,'face',hair,0,.36,.67,4.18,5.16,4.37);
-  oval(head,'face',hair,0,-.12,-1.63,3.93,4.43,3.13);
-  oval(head,'face',skin,0,-.41,-2.16,3.3,3.82,2.85);
-  oval(head,'face',skin,0,-1.13,-4.85,.53,.79,.52);
-  const mouth=oval(head,'face',0x703b35,0,-2.35,-4.68,.78,.135,.14);
+  // Outside the airlock, gestures are carried by the whole head, the
+  // shortwave indicator, and the lights in the visor's peripheral seals.
+  const ceramic=radio?0xc95437:0xe0e4dc,lens=radio?0xffb15e:0x78efff;
+  oval(head,'hard',ceramic,0,.43,.17,4.94,5.16,4.89);
+  oval(head,'hard',ink,0,-.29,-1.72,4.96,4.39,4.38);
+  oval(head,'glass',radio?0x512b18:0x12314a,0,-.18,-2.31,4.73,3.98,4.27);
+  oval(head,'hard',ceramic,0,3.14,-1.3,4.47,2.78,3.94);
+  box(head,'hard',navy,0,3.63,-4.57,3.82,.96,1.35);
+  box(head,'glow',lens,0,3.67,-5.28,2.75,.29,.13);
+  for(let j=-1;j<=1;j++)box(head,'hard',ink,j*.79,5.65,.4,.41,.54,2.9);
   const features=[];
-  for(const side of [-1,1]){
-    const eye=oval(head,'face',ink,side*1.34,-.34,-4.73,.43,.34,.28);
-    const brow=box(head,'face',hair,side*1.26,.33,-4.79,1.43,.23,.18);
-    const cheek=oval(head,'face',0x8a4940,side*.76,-2.35,-4.55,.39,.115,.15);
-    features.push({side,eye,brow,cheek});
-    oval(head,'face',hair,side*2.76,1.1,-3.29,.68,1.67,1.03);
-    if(!radio&&side>0)continue;
-    // Ear cups and shortwave receiver have a visible profile from both sides.
-    for(const [x,r,h,c] of [[3.86,2.74,1.1,ink],[4.49,2.19,.77,radio?red:steel],[4.97,1.24,.34,accent]]){
-      disc(head,'hard',c,x*side,.11,-.06,r,h,r).rotation.z=PI/2;
+  for(const s of [-1,1]){
+    for(const [x,r,h,c] of [[4.43,2.93,1.08,ink],[4.97,2.38,.73,ceramic],[5.37,1.67,.24,steel],[5.52,1.09,.15,navy]]){
+      disc(head,'hard',c,x*s,-.53,-.33,r,h,r).rotation.z=PI/2;
     }
-    box(head,'glow',mint,side*5.16,.11,-.06,.17,1.03,.32);
+    box(head,'glow',lens,s*5.68,-.54,-.32,.22,1.21,.45);
+    box(head,'hard',ceramic,s*3.38,-2.89,-3.69,1.34,1.89,2.2).rotation.y=s*.68;
+    box(head,'hard',navy,s*2.54,-2.76,-5.1,1.46,1.23,.65).rotation.y=s*.4;
+    const eye=box(head,'glow',lens,s*2.81,1.43,-5.4,1.62,.155,.28);
+    eye.rotation.y=s*.53;features.push(eye);
+    for(let j=0;j<3;j++)box(head,'hard',steel,s*3.53,-3.56+j*.45,-4.78,.53,.16,.18);
   }
-  if(radio){
-    // A short copper fringe, wire frames and the steel headphone band
-    // echo the operator's field portrait at the scale of the playable model.
-    for(const side of [-1,1]){
-      kit.ring(head,'hard',brass,side*1.67,-.47,-5.09,1.61,1.27,1.44).rotation.y=-side*.14;
-      box(head,'hard',brass,side*3.54,-.29,-2.9,.18,.24,4.41).rotation.y=-side*.2;
-    }
-    box(head,'hard',brass,0,-.36,-5.29,.87,.21,.21);
-    for(let i=0;i<6;i++){
-      const lock=oval(head,'face',i%2?hair:0x5c251b,-3+i*1.08,2.54+(i%3)*.35,-3.59,1.57,2.3,1.43);
-      lock.rotation.z=-.8+i*.13;
-    }
-    kit.ring(head,'hard',ink,0,1.02,.39,4.73,5,4);
-    const mic=pill(head,'hard',ink,3.16,-1.34,-3.5,.2,1.67,.2);mic.rotation.x=1.24;mic.rotation.z=-.35;
-    oval(head,'face',ink,2.12,-2.03,-5.46,.66,.52,.46);
-  }else{
-    oval(head,'face',hair,-.51,3.59,-1.33,4.33,2.4,3.82).rotation.z=.33;
-    for(let i=0;i<5;i++){
-      const lock=oval(head,'face',i%2?hair:0x3c2926,1.26+i*.63,3.13-i*.67,-4.12+i*.35,1.29,2.52,1.11);
-      lock.rotation.z=-1.09+i*.18;
-    }
-    oval(head,'face',hair,0,1.36,4.51,2.86,2.59,2.11);
-    disc(head,'hard',ink,-4.7,3.47,.48,.14,6.65,.14).rotation.x=-.16;
-    box(head,'glow',amber,-4.68,6.76,-.06,.32,.57,.32);
-  }
+  box(head,'hard',ceramic,0,-3.66,-4.61,4.49,1.81,1.82);
+  box(head,'hard',ink,0,-3.66,-5.56,2.89,1.14,.38);
+  const speech=[];
+  for(let i=-2;i<=2;i++)speech.push(box(head,'glow',lens,i*.44,-3.66,-5.79,.23,.22,.17));
+  disc(head,'hard',ink,-4.7,3.67,.48,.16,7.4,.16).rotation.x=-.16;
+  box(head,'glow',amber,-4.68,7.28,-.08,.39,.64,.35);
   const limbs=[],dents=[];
   let pen;
 
@@ -278,14 +261,9 @@ function crew(parent,kit,radio){
     head.rotation.x=(danger?-.19:working?(radio?-.16:-.44):p.up)+(talking?.031*speak:.014*idle)
       -.48*glance-.19*nod+.064*recoil;
     head.rotation.z=radio&&working?.15:danger?.22:-.09*warm+.13*glance;
-    const blink=!reduced&&((t+(radio?.88:0))%4.93<.1||nod>.89);
-    for(const {side,eye,brow,cheek} of features){
-      eye.scale.y=blink?.04:.34-.047*warm;
-      brow.rotation.z=side*(danger?.26:.12-.14*warm);
-      brow.position.y=.33+.18*warm+(side===1?.19*glance:0);
-      cheek.position.y=-2.35+.12*warm;cheek.rotation.z=side*.42*warm;
-    }
-    mouth.scale.y=.135+(!reduced&&talking?.14*Math.max(0,Math.sin(17*age))*settle:0);
+    for(const bar of features)bar.scale.y=danger?.39:.155+.09*warm;
+    for(let i=0;i<speech.length;i++)speech[i].scale.y=.22+
+      (!reduced&&talking?.64*Math.max(0,Math.sin(17*age+i*1.5))*settle:0);
     for(const {s,hip,knee,shoe,shoulder,elbow,hand} of limbs){
       // Two-link gait. The stance phase moves backward at ground speed,
       // with a lifted swing phase and a level, supported sole.

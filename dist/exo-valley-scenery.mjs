@@ -3,7 +3,7 @@ import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
 
 // Recovered pressure hulls provide shelter. Each small site is baked once
 // into one metal/paint mesh plus the bits the player can change.
-const ink=0x22333a,steel=0x708085,worn=0xc8bda2,ivory=0xeadfc1,rust=0x933c27,amber=0xed8a31;
+const ink=0x162738,steel=0x8093a4,worn=0xb9c7d0,ivory=0xe8edea,rust=0xb44721,amber=0xed8a31;
 const TAU=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 function staticKit(root,material){
@@ -309,24 +309,35 @@ function register(obj,mat){
   signature.geometry.setDrawRange(0,36*Math.floor(strokes/36*progress)+30*count);
  };
 }
-function awning(group,cloth,x,z,span,depth,height){
- const {box,cable,pole}=group.kit;
- for(const sign of [-1,1]){
-  pole(x+sign*span*.5,z,sign===1?height+4:height+11);
-  cable([[x+sign*span*.5,height,z],[x+sign*span*.55,height*.52,z+depth*.57],[x+sign*span*.68,1,z+depth+8]],.4,worn);
-  pole(x+sign*span*.5,z-depth,height-10);
+function serviceBay(group,x,z,span,depth,h){
+ // Cutaway pressure module. Cantilevered roof keeps the front open for
+ // the wrench handover, the guide lamps and the sightline to the receiver.
+ const {box,tube}=group.kit;
+ const back=z-depth;
+ box(x,h*.47,back,span,h*1.03,5.5,ink);
+ box(x,h-1,z-depth*.52,span+6,4.6,depth+8,steel);
+ box(x,h+2,z-depth*.5,span-4,4,depth-2,ink);
+ box(x,h-1,z+3,span+6,5.6,3,worn);
+ box(x,h-1,z+5,span*.69,2.5,1.1,ink);
+ for(const s of [-1,1]){
+  const side=x+s*span*.5;
+  box(side,h*.41,back+2,5,h*.91,11,steel);
+  box(side,h*.77,back+depth*.45,4.4,4,depth,ink,-.54);
+  box(side,h-2,back+depth*.48,6,8,depth+14,ink);
+  box(side,h-2,z+5,6.5,7.8,5,rust);
+  box(side,h*.29,back+3,6,5,10,rust);
+  box(x+s*span*.24,h*.55,back+3,span*.42,h*.69,3,worn);
+  box(x+s*span*.24,h*.64,back+5,span*.36,h*.33,2,ink);
+  for(let i=0;i<4;i++)box(x+s*span*.24,h*(.55+.056*i),back+6,span*.28,1.01,2,steel);
+  for(let i=0;i<3;i++)box(x+s*(span*.38+i*2.2),h-1,z+4.9,1.5,4,1,amber,0,0,.3);
+  box(x+s*span*.38,h+3,back+depth*.57,1.8,2,depth*.71,amber);
  }
- box(x,height-14,z-depth,span,2,2,steel);
- const geo=new T.PlaneGeometry(span,depth,16,10);
- const pos=geo.attributes.position;
- for(let i=0;i<pos.count;i++){
-  const u=pos.getX(i)/span+.5,v=pos.getY(i)/depth+.5;
-  const fold=1.5*Math.sin(u*21+v*4)+.75*Math.cos(u*49+v*9);
-  pos.setXYZ(i,x+pos.getX(i),height-14*v-6*u-6*Math.sin(Math.PI*u)*(1-v)+fold,z-depth*v);
- }
- geo.computeVertexNormals();
- const tarp=new T.Mesh(geo,cloth);tarp.castShadow=true;tarp.receiveShadow=true;group.add(tarp);
- return tarp;
+ for(let i=-2;i<=2;i++)box(x+i*span*.124,h+4,back+depth*.56,span*.10,1.2,depth*.71,steel);
+ const a=x-span*.32;
+ tube(a,h+14,back+10,2.25,26,ink);
+ for(let i=0;i<3;i++)tube(a,h+17+i*4,back+10,3.1,1.3,worn);
+ tube(a,h+33,back+10,.67,21,steel);
+ tube(a,h+44,back+10,1.35,3.2,amber);
 }
 function glowDisk(r=1){
  const data=new Uint8Array(64*64*4);
@@ -353,14 +364,14 @@ function buildSite(id,origin,W,mat,points){
   const o=new T.Mesh(mat.patch,mat.contact);o.rotation.x=-Math.PI/2;o.position.set(x,.62,z);o.scale.set(r,r,1);obj.add(o);
  }
  if(id==='aman'){
-  awning(obj,mat.cloth,-38,14,44,43,69);
+  serviceBay(obj,-47,14,62,49,68);
   crate(-43,0,-18,29,20,19,rust);crate(-39,20,-18,21,12,17,ink);crate(-24,0,4,17,14,16,worn);
   // The detached hatch has two heavy ribs and a missing latch.
   box(-52,25,-4,18,48,3,steel,-.24,.34);
   for(let i=-1;i<=1;i+=2)box(-52+i*6,25,-3-i*2,1.8,44,4,ink,-.24,.34);
   for(let i=0;i<5;i++)box(-51,11+6*i,-3+(2-i)*1.45,10,1.3,4,worn,-.24,.34);
   cable([[-15,22,9],[-7,3,15],[-13,1,23],[-37,3,19],[-42,17,-4]],.75,ink);
-  pole(-18,16,86);light=buoy(obj,-18,88,16,mat.orange);
+  pole(-79,12,86);light=buoy(obj,-79,88,12,mat.orange);
   // A folded rag and the spring-loaded catch being salvaged from the hatch.
   box(-24,15.83,4,15,1.12,12,0x315961,0,.06);
   box(-23.4,16.62,4.6,14,.71,11.8,0x426d71,0,-.12);
@@ -406,7 +417,7 @@ function buildSite(id,origin,W,mat,points){
   ({light,part,pose}=wireNest(obj,b,mat));
   contact(0,0,61);
  }else if(id==='shelter'){
-  awning(obj,mat.cloth,18,-13,72,44,74);
+  serviceBay(obj,18,-13,72,44,74);
   crate(34,0,-39,32,18,23,rust);crate(32,18,-37,24,15,19,steel);crate(4,0,-39,20,16,21,amber);
   tube(11,26,2,4.3,53,steel);tube(11,4,2,10,12,ink);
   tube(11,66,2,5,12,ink);tube(11,81,2,1.25,24,steel);
@@ -486,7 +497,6 @@ export function createValleyScenery(scene,W,points){
  const feather=glowDisk(1.7);
  const mat={
    metal:new T.MeshStandardMaterial({vertexColors:true,metalness:.32,roughness:.63}),
-   cloth:new T.MeshStandardMaterial({color:0xbf6327,roughness:.91,side:T.DoubleSide}),
    ink:new T.MeshStandardMaterial({vertexColors:true,metalness:0,roughness:1}),
    spill:new T.MeshBasicMaterial({color:0x67f7dd,map:feather,transparent:true,depthWrite:false,opacity:.42,blending:T.AdditiveBlending}),
    orange:new T.MeshBasicMaterial({color:0xffad52,toneMapped:false}),

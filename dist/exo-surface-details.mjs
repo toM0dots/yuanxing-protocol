@@ -14,11 +14,11 @@ const ease=(x,lo,hi)=>{const t=sat((x-lo)/(hi-lo));return t*t*(3-2*t);};
 // The central sky window above the first beacon is deliberately left open.
 const exposures=[
   [.08, 341, 94, 69,151], [.43, 408,127, 81,259],[.58, 315,74,47,109],
-  [.84, 458,100,63,198], [.36,-574,132,76,132],[.96,-395,94,73,165],
-  [1.19,-493,131,84,245],[1.33,-412,86,58,151],[1.02,344,88,57,158],
-  [1.51, 435,144,93,269],[1.84, 335,98,62,149],[1.90,-406,105,69,234],
-  [2.18,-513,131,100,325],[2.39,-372,82,54,121],[2.45,466,148,90,218],
-  [2.72, 364,90,62,148],[2.85,-448,121,82,178],[3.08, 451,94,73,243],
+  [.84, 458,100,63,198], [.36,-574,132,76,132],[.96,-395,101,85,232],
+  [1.19,-493,152,92,91],[1.33,-412,104,62,45],[1.02,344,88,57,158],
+  [1.51, 435,144,93,269],[1.84, 335,98,62,149],[1.90,-406,138,96,72],
+  [2.18,-513,155,91,86],[2.39,-372,107,75,42],[2.45,466,148,90,218],
+  [2.72, 364,90,62,148],[2.85,-448,134,82,113],[3.08, 451,94,73,243],
   [3.22,-392,99,58,146],[3.44,375,121,76,215],[3.78,412,137,90,185],
   [4.17,-527,136,90,138],[4.35,450,143,82,156],[4.60,339,84,55,104]
 ];
@@ -33,16 +33,16 @@ function point(line,s,lateral){
 function shale(seed,pebble=false){
   const rng=random(seed),sides=pebble?5:10;
   const levels=pebble?[[-.66,.84],[.43,1],[.81,.58]]:[
-    [-1.48,1.04],[-.15,1.10],[.06,.99],[.15,.89],[.18,.97],
-    [.40,.92],[.48,.78],[.51,.85],[.69,.81],[.78,.65],[.82,.69],[.93,.59],[1,.41]];
+    [-2.1,1.12],[-.15,1.21],[.06,.99],[.22,.92],[.25,.97],
+    [.34,.89],[.37,.78],[.39,.82],[.68,.76],[.72,.71],[.75,.74],[.94,.65],[1,.37]];
   const p=[],c=[],n=[],rings=[];
   const rim=Array.from({length:sides},(_,j)=>{
     const a=TAU*(j+rng()*.41)/sides,wide=.80+rng()*.19;
     return [Math.sin(a)*wide,Math.cos(a)*wide,(rng()-.5)*.10];
   });
-  const tilt=(rng()-.5)*.21,lean=(rng()-.5)*.33;
+  const tilt=(rng()-.5)*.58,lean=(rng()-.5)*.67;
   for(const [h,r] of levels)rings.push(rim.map(([x,z,d])=>{
-    const wear=r*(.93+rng()*.1),v=sat(h);
+    const wear=r*(.9+rng()*.17),v=sat(h);
     return new T.Vector3(x*wear+lean*v,h+tilt*x+z*.043+d*(.35+v),z*wear-.10*v);
   }));
   const normal=new T.Vector3(),side=new T.Vector3();
@@ -58,7 +58,7 @@ function shale(seed,pebble=false){
   for(let i=0;i<sides;i++){
     const next=(i+1)%sides;
     for(let j=1;j<rings.length;j++){
-      const a=rings[j-1],b=rings[j],shade=pebble?.73:[5,8,11].includes(j)?.48:.91;
+      const a=rings[j-1],b=rings[j],shade=pebble?.73:[5,8,11].includes(j)?.76:.99;
       tri(a[i],a[next],b[next],shade);tri(a[i],b[next],b[i],shade);
     }
     const top=rings.at(-1);
@@ -73,7 +73,7 @@ function shale(seed,pebble=false){
 function ridgeRows(world,paths){
   const line=paths.find(p=>p.id==='crash')?.points,rows=[],r=random(81924);
   if(!line||line.length<6)return rows;
-  const colors=[0xc4b998,0x8f98a2,0xac9683,0x969284];
+  const colors=[0xbaac9f,0x9aafc1,0xad958d,0xa79791];
   for(const [s,side,w,d,h] of exposures){
     const origin=point(line,s,side),yaw=origin.yaw,dx=Math.cos(yaw),dz=-Math.sin(yaw);
     for(let j=0;j<5;j++){

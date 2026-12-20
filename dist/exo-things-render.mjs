@@ -21,8 +21,11 @@ export function createThingsView(scene,W,S,maps={},rig){
   part.makeTranslation(0,0,7.1);matrix.multiplyMatrices(m,part);stripes.setMatrixAt(n,matrix);stripes.setColorAt(n,t.state.charge>0?charged:empty);n++;
  }
  function update(unit,world){
-  n=0;root.visible=S.available!==false;mount.visible=!!rig&&S.available!==false;if(!root.visible)return;mount.updateWorldMatrix(true,false);
-  for(const t of S.carry.rack()){
+  n=0;root.visible=S.available!==false;mount.visible=!!rig&&S.available!==false;if(!root.visible)return;
+  const cargo=S.carry.rack();
+  frame.visible=cargo.length>0;
+  if(frame.visible)mount.updateWorldMatrix(true,false);
+  for(const t of cargo){
    const slot=t.slot??0;part.makeTranslation(slot%2?.69:-.69,slot<2?.74:-.74,.27);base.multiplyMatrices(mount.matrixWorld,part);base.scale(rackScale);cell(t,base);
   }
   const p=S.point(unit,world);

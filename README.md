@@ -4,9 +4,17 @@
 
 A science-fiction exploration game with AI learning missions. Anyone can play from the link without an account or invitation.
 
+## The western relay in v116
+
+Choose **开始冒险** for the signal through the cracked cockpit glass. **自由探索 → 再等一声** takes you directly to the rescue trail. The transfer ring sits beyond the western boundary of K–09. Turn the camera as you walk and the ridge moves across the station, while the gas giant stays on the celestial sphere. Two orbital couriers circle above the pass. The transfer port is scenery outside the playable area.
+
+EV–04 carries its batteries on a folding frame. The frame deploys when you pick up the first cell and retracts after the last one leaves the rack. The cyan field lamps mark the trail. In conversation, the helmet radio lights follow the crew’s speech. Reduced motion stops the couriers, visor animation and swaying flowers.
+
+The terrain worker, map and collision code share the revised western saddle. Existing saves, the two signal choices, the creature encounter and the AI training missions remain compatible.
+
 ## Story delivery in v115
 
-The link above opens the public release. The local v115 build (`20261219-delivery115`) connects the cockpit, **再等一声** and the road to K–09 through the sound of two knocks.
+The first act connects the cockpit, **再等一声** and the road to K–09 through the sound of two knocks.
 
 Choose **开始冒险** to hear the signal in the cockpit. Two strokes on screen carry the rhythm when sound is off. The second knock comes a little late. Answer with **E** or the on-screen control. Once outside, follow the amber marker to 阿满. Ask her who answered. She remembers whether you knocked back.
 
@@ -36,8 +44,8 @@ Run these commands from the repository root with a recent Node release. The sing
 
 ```sh
 node tools/test.mjs
-node tools/portable-build.mjs ECHO9-v115.html
-node --experimental-vm-modules tools/verify-portable.mjs ECHO9-v115.html
+node tools/portable-build.mjs ECHO9-v116.html
+node --experimental-vm-modules tools/verify-portable.mjs ECHO9-v116.html
 ```
 
 An optional second argument to the build command supplies a directory of smaller archive WebPs with the original names. The review build uses the original pixel dimensions at WebP quality 84 for the 36 full gallery images. The original archive in `dist` is unchanged.

@@ -249,9 +249,19 @@ float rainShelf=smoothstep(.24,.75,surfaceN.y)*(1.-smoothstep(.78,.98,surfaceN.y
 float lichen=rainShelf*smoothstep(.42,.67,plantPatch*.56+(1.-rockTexel.a)*.45+lowWet*.14)*(1.-ashZone)*(1.-snow);
 float crushed=clamp((rockTexel.a-.52)*1.75,-.47,.53);
 rock*=vec3(1.06,1.04,1.)*(.98+crushed*.56);
-rock=mix(rock,vec3(.096,.136,.058)*(.53+plantRelief),lichen*.66);
+rock=mix(rock,vec3(.053,.086,.098)*(.53+plantRelief),lichen*.36);
+rock=mix(rock,vec3(.101,.116,.147)*(.45+rockTexel.a),.15);
 rock*=1.-damp*cliff*.17;
-diffuseColor.rgb*=mix(rock,soil,sediment)*mix(1.21,1.69,smoothstep(.08,.85,scanHeight))*mix(1.,.46,puddle);`);
+diffuseColor.rgb*=mix(rock,soil,sediment)*mix(1.21,1.69,smoothstep(.08,.85,scanHeight))*mix(1.,.46,puddle);
+${ground&&vegetation?`
+ // The native crust is dark iron oxide, with silicate scree and copper-blue lichen.
+ float value=dot(diffuseColor.rgb,vec3(.24,.64,.12));
+ vec3 salt=vec3(.72,.88,1.09);
+ vec3 oxideShelf=mix(vec3(1.31,.78,.54),salt,smoothstep(.17,.78,soilWide.a));
+ vec3 dustColor=mix(oxideShelf,vec3(.43,.87,.92),grassCover*.72);
+ diffuseColor.rgb=mix(diffuseColor.rgb,value*mix(salt,dustColor,sediment),.89);
+ diffuseColor.rgb*=mix(.79,1.12,smoothstep(.31,.73,rockTexel.a));
+`:''}`);
   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 float mineralRough=.815+.088*(1.-rockTexel.a)-oxide*.07;
 float soilRough=.55+trailGrain*.52;
@@ -427,8 +437,8 @@ export function createWorldDetails(scene,textures,{exclude=new Set()}={}){
  const rockMat=scannedMaterial(textures),shapes=Array.from({length:4},(_,i)=>rockGeometry(i*2)),stones=shapes.map(g=>{const m=new T.InstancedMesh(g,rockMat,600);m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;scene.add(m);return m;}),dummy=new T.Object3D(),buildings=new Map();let lastKey='';
  function update(u,world){const prefix=world.cave?.id||'surface',key=prefix+':'+Math.floor(u.x/180)+','+Math.floor(u.y/180);if(key!==lastKey){lastKey=key;const counts=[0,0,0,0],rocks=[...(world.cave?[]:ExoMotion.rocks),...world.rocks(u.x,u.y)];
   function instance(x,y,z,sx,sy,sz,seed,color){const n=Math.abs(seed|0)%4,index=counts[n]++;if(index>=600){counts[n]=600;return;}dummy.position.set(x,z,y);dummy.rotation.set(Math.sin(seed)*.2,seed,Math.cos(seed)*.15);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();stones[n].setMatrixAt(index,dummy.matrix);stones[n].setColorAt(index,new T.Color(color));}
-  for(const r of rocks){if(r.authoredEncounter)continue;if(Math.hypot(r.x-u.x,r.y-u.y)>2600)continue;const seed=r.x*.017+r.y*.023,color=world.cave?0x62747a:r.y>6000?0xa4a49c:r.x>9000?0x708d92:0x8e9a9d,z=world.elevation(r.x,r.y);instance(r.x,r.y,z+r.r*.6,r.r*.78,r.r*.85,r.r*.7,seed,color);for(let j=0;j<3;j++){const a=seed+j*2.3,x=r.x+Math.cos(a)*r.r*.6,y=r.y+Math.sin(a)*r.r*.6;instance(x,y,world.elevation(x,y)+r.r*.2,r.r*.38,r.r*.32,r.r*.36,seed+j+1,color);}}
-  if(!world.interior)for(let x=Math.floor(u.x/200)-7;x<=Math.floor(u.x/200)+7;x++)for(let y=Math.floor(u.y/200)-7;y<=Math.floor(u.y/200)+7;y++){const seed=Math.abs(Math.sin(x*127.1+y*311.7)*43758.5453)%1,px=x*200+seed*170,py=y*200+(seed*7%1)*170;if(!world.cave&&typeof ExoTrainingGround!=='undefined'&&ExoTrainingGround.reserved(px,py,10))continue;if(world.cave&&!world.inside(px,py,50)||!world.cave&&typeof ExoCanyonV2!=='undefined'&&ExoCanyonV2.inZone(px,py,3))continue;if(!world.cave&&typeof ExoWreckWorld!=='undefined'){const p=ExoWreckWorld.local(px,py);if(Math.abs(p.x)<8&&p.z> -31&&p.z<23)continue;}if(!world.cave&&world.landmarks?.some(p=>Math.hypot(px-p.x,py-p.y)<p.radius+30))continue;if(!world.cave&&typeof ExoRoadsideEncounter!=='undefined'&&ExoRoadsideEncounter.contains(px,py))continue;const r=3+seed*12;instance(px,py,world.elevation(px,py)+r*.25,r,r*.6,r*.8,seed*100,0x8c8e80);}
+  for(const r of rocks){if(r.authoredEncounter)continue;if(Math.hypot(r.x-u.x,r.y-u.y)>2600)continue;const seed=r.x*.017+r.y*.023,color=world.cave?0x62747a:r.y>6000?0xa4a49c:r.x>9000?0x708d92:0x8e9a9d,z=world.elevation(r.x,r.y);instance(r.x,r.y,z+r.r*.15,r.r*.93,r.r*1.26,r.r*.87,seed,color);for(let j=0;j<3;j++){const a=seed+j*2.3,x=r.x+Math.cos(a)*r.r*.6,y=r.y+Math.sin(a)*r.r*.6;instance(x,y,world.elevation(x,y)-r.r*.03,r.r*.38,r.r*.32,r.r*.36,seed+j+1,color);}}
+  if(!world.interior)for(let x=Math.floor(u.x/200)-7;x<=Math.floor(u.x/200)+7;x++)for(let y=Math.floor(u.y/200)-7;y<=Math.floor(u.y/200)+7;y++){const seed=Math.abs(Math.sin(x*127.1+y*311.7)*43758.5453)%1,px=x*200+seed*170,py=y*200+(seed*7%1)*170;if(!world.cave&&typeof ExoTrainingGround!=='undefined'&&ExoTrainingGround.reserved(px,py,10))continue;if(world.cave&&!world.inside(px,py,50)||!world.cave&&typeof ExoCanyonV2!=='undefined'&&ExoCanyonV2.inZone(px,py,3))continue;if(!world.cave&&typeof ExoWreckWorld!=='undefined'){const p=ExoWreckWorld.local(px,py);if(Math.abs(p.x)<8&&p.z> -31&&p.z<23)continue;}if(!world.cave&&world.landmarks?.some(p=>Math.hypot(px-p.x,py-p.y)<p.radius+30))continue;if(!world.cave&&typeof ExoRoadsideEncounter!=='undefined'&&ExoRoadsideEncounter.contains(px,py))continue;const r=3+seed*12;instance(px,py,world.elevation(px,py)-r*.065,r,r*.6,r*.8,seed*100,0x8c8e80);}
   stones.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;});
  }
  const wanted=new Set();if(!world.cave)for(const s of world.structures){if(exclude.has(s.id)||Math.hypot(s.x-u.x,s.y-u.y)>4700)continue;wanted.add(s.id);if(!buildings.has(s.id)){const group=createBuilding(s);scene.add(group);buildings.set(s.id,group);}}

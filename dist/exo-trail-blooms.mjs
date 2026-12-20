@@ -12,16 +12,16 @@ function patchGeometry(){
   for(let k=0;k<13;k++){
     const a=k*2.4, x=Math.cos(a)*(k+3)*1.45,z=Math.sin(a)*(k+3)*1.35;
     const side=[Math.cos(a+1.57),Math.sin(a+1.57)];
-    const h=9+(k*17%11),root=[x,-2,z],tip=[x+Math.sin(a)*5,h,z+Math.cos(a)*4];
+    const h=7+(k*17%7),root=[x,-2,z],tip=[x+Math.sin(a)*5,h,z+Math.cos(a)*4];
     const l=[x+side[0]*1.5,h*.48,z+side[1]*1.5],r=[x-side[0]*1.4,h*.48,z-side[1]*1.4];
-    face(root,l,r,[.045,.22,.12]);
-    face(r,l,tip,[.27,.55,.16]);
+    face(root,l,r,[.018,.065,.099]);
+    face(r,l,tip,[.039,.24,.29]);
     if(k%3)continue;
-    face(root,[x+.9,-2,z+.4],tip,[.23,.45,.18]);
+    face(root,[x+.9,-2,z+.4],tip,[.071,.12,.24]);
     for(let j=0;j<5;j++){
       const t=j*Math.PI*.4+a;
       const edge=b=>[tip[0]+Math.cos(b)*3.5,h+1.7+1.2*Math.sin(b),tip[2]+Math.sin(b)*3.5];
-      const outer=[tip[0]+Math.cos(t)*4.7,h+2+1.5*Math.sin(t),tip[2]+Math.sin(t)*4.7];
+      const outer=[tip[0]+Math.cos(t)*3.3,h+5+2.3*Math.sin(t),tip[2]+Math.sin(t)*3.3];
       face(tip,edge(t-.56),outer,[1,.82,.65]);
       face(tip,outer,edge(t+.56),[.88,.65,.59]);
     }
@@ -52,8 +52,8 @@ export function createTrailBlooms(scene,world,paths){
         p.xz+=upright*(vec2(2.8,1.)*air+delta/max(1.,length(delta))*push*10.);
         p.y-=push*upright*5.;
         float field=sin(anchor.x*.07+anchor.z*.024);
-        vec3 petal=field<-.18?vec3(.08,1.24,1.78):field<.5?vec3(1.48,1.52,1.51):vec3(1.5,.76,.07);
-        tint=color.r>.7?color*petal:color*(.78+.18*air);
+        vec3 petal=field<-.18?vec3(.022,.85,1.85):field<.5?vec3(.08,.61,1.36):vec3(.48,.36,1.18);
+        tint=color.r>.7?color*petal*(.36+.54*upright+.10*air):color*(.68+.12*air);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
@@ -75,7 +75,7 @@ export function createTrailBlooms(scene,world,paths){
     if(!l)continue;
     for(let s=24;s<l;s+=66+rand()*83){
       const edge=(rand()<.5?1:-1)*(98+rand()*65);
-      for(let i=0;i<5;i++){
+      for(let i=0;i<3;i++){
         const x=a.x+(dx*s-dz*edge)/l+rand()*74-37;
         const z=a.y+(dz*s+dx*edge)/l+rand()*74-37;
         if(world.roadDistance(x,z)<72||world.slope(x,z)>.55||world.structures.some(b=>Math.abs(b.x-x)<b.w*.5+48&&Math.abs(b.y-z)<b.d*.5+48))continue;

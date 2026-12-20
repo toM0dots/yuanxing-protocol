@@ -73,7 +73,12 @@ function bakeEdges(g){
 function finishArmor(m,maps,state){
  const type=m.name.slice(9),painted=/^(Armor|Edge|Navy|Red)$/.test(type);
  m.envMapIntensity=painted?.93:1.06;
- if(type==='Frame')m.color.multiplyScalar(1.15);
+ // Ceramic search-and-rescue panels over a dark pressure frame.
+ const finish={Armor:0xe5ebec,Edge:0xf0e8d2,Navy:0x293d53,Red:0xe65c1d,
+  Frame:0x3d4b56,Steel:0x84939b,Gold:0xff8b23,Marking:0xfff2d4,Optics:0x60f3ff};
+ if(finish[type])m.color.setHex(finish[type]);
+ if(type==='Armor'||type==='Edge')m.metalness=.25;
+ if(type==='Optics')m.emissive.setHex(0x38e5ff);
  if(type==='Seal'){m.roughness=.83;return;}
  if(type==='Marking'){m.roughness=.64;return;}
  if(type==='Optics'){m.roughness=.24;return;}
@@ -144,7 +149,7 @@ export function updateAegisSurface(root,u,world,weather=.26,dt=1/60,low=false){
   s.soil.value.lerp(s.target,1-Math.exp(-d*.85));
  }
  s.exposure.value.set(s.dust,s.wet,s.power,low?0:1);
- if(s.optics)s.optics.emissiveIntensity=1.07+s.power*1.07;
+ if(s.optics)s.optics.emissiveIntensity=2.4+s.power*2.08;
  if(s.vanes)for(const vane of s.vanes)vane.rotation.z=-vane.userData.side*(.29+.34*s.power);
  if(s.whip)s.whip.rotation.x=.055*s.power;
  return s.exposure.value;
@@ -252,6 +257,9 @@ function fitPeregrine(root,materials,state){
   helmet.box('Steel',sign*.161,6.348,.493,.032,.037,.013);
   helmet.box('Gold',sign*.045,6.101,.426,.028,.039,.019);
   helmet.plate('Armor',[[sign*.247,6.041,-.172,.058,.236],[sign*.288,6.133,-.188,.126,.408],[sign*.327,6.277,-.208,.087,.358]]);
+  helmet.plate('Navy',[[sign*.323,6.223,.12,.124,.22],[sign*.49,6.928,.28,.105,.134],[sign*.775,7.644,.585,.027,.056]]);
+  helmet.plate('Red',[[sign*.44,6.667,.234,.171,.174],[sign*.527,6.945,.342,.123,.13]]);
+  helmet.box('Optics',sign*.159,6.365,.491,.131,.043,.041);
   // Paired chest load paths leave the original central beacon uncovered.
   shell.plate('Armor',[[sign*.457,5.147,-.639,.402,.211],[sign*.492,5.312,-.703,.615,.207],
     [sign*.476,5.509,-.68,.705,.21],[sign*.405,5.599,-.547,.501,.18]]);
@@ -275,7 +283,7 @@ function fitPeregrine(root,materials,state){
   // A short articulated radiator mast, behind the original shoulder pods.
   const vane=new T.Group(),base=new T.Group();
   vane.name='Peregrine radiator '+tag;vane.userData.side=side;
-  vane.scale.y=.736;vane.rotation.z=-side*.29;
+  vane.scale.y=.92;vane.rotation.z=-side*.29;
   vane.position.set(side*.674,5.262,1.016);base.position.copy(vane.position).negate();
   vane.add(base);chest.add(vane);state.vanes.push(vane);
   const fin=kit(frames,base,materials,'Radiator '+tag);
@@ -307,6 +315,11 @@ function fitPeregrine(root,materials,state){
    const b=5.083+j*.087;
    shell.box(j===0?'Gold':'Steel',x,b,1.387,.391,.035,.13,0,-.39);
    if(j===2||j===3)shell.box('Optics',x,b+.039,1.373,.339,.017,.022);
+  }
+  // A recessed pair of ion vanes on each turbine cowling.
+  for(const off of [-.081,.081]){
+   shell.box('Frame',x+off,5.22,1.459,.139,.594,.073);
+   shell.box('Optics',x+off,5.22,1.502,.066,.462,.036);
   }
   shell.plate('Edge',[[.842*side,4.682,1.015,.091,.281],[.89*side,4.981,1.081,.09,.412],[.847*side,5.446,1.063,.088,.439],[.74*side,5.639,1.016,.072,.323]]);
   shell.rod('Steel',.871*side,1.259,[[4.942,.028],[5.381,.028]]);

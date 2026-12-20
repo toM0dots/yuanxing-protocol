@@ -72,8 +72,8 @@ assert.equal(h.frames.size,0);
 
 // Open the detour from a real packed campaign. Verify the shipped assets
 // and the same W/E controls a player uses for each leg of the story.
-for(const name of ['peregrine','valley-crew','side-pocket'])assert(assets.has('assets/ui/'+name+'.webp'));
-for(const name of ['exo-valley-render.mjs','exo-valley-scenery.mjs','exo-surface-details.mjs'])assert(get(name));
+for(const name of ['echo9-dusk','peregrine','valley-crew','side-pocket'])assert(assets.has('assets/ui/'+name+'.webp'));
+for(const name of ['exo-starfall.mjs','exo-valley-render.mjs','exo-valley-scenery.mjs','exo-surface-details.mjs'])assert(get(name));
 const checkpoint=JSON.stringify(h.qa.campaign.state);
 for(const [id,op] of Object.entries({aman:'help',box:'inspect',nest:'wait',shelter:'quiet',fish:'sign'})){
   h.run('Exo.valleyVisit()');h.settle(6);

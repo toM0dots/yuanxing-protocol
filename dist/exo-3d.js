@@ -11,7 +11,7 @@ const Exo3D=(()=>{
  function orbitDrag(c,dx,dy){
   // Drag right to look right (first person turns a little slower).
   c.orbitYaw=(c.orbitYaw??c.yaw)-dx*(c.firstPerson?.0028:.0032);
-  c.orbitPitch=Math.max(.12,Math.min(1.05,(c.orbitPitch??c.pitch)+dy*.0026));
+  c.orbitPitch=Math.max(c.firstPerson?.12:.032,Math.min(1.05,(c.orbitPitch??c.pitch)+dy*.0026));
  }
  function stepOrbit(c,dt,reduced=false){
   const a=dt<=0?0:reduced?1:1-Math.exp(-dt*24);
@@ -28,7 +28,7 @@ const Exo3D=(()=>{
   c.combatHold=engaged?3:Math.max(0,(c.combatHold||0)-dt);
   const blend=1-Math.exp(-Math.max(0,dt)*(reduced?4:2.6)),goal=c.combatHold>0?1:0;
   c.combatMix=(c.combatMix||0)+(goal-(c.combatMix||0))*blend;
-  const wide=Math.max(460,Math.min(850,c.exploreDistance||760)),close=Math.min(wide,420),desired=(wide+(close-wide)*c.combatMix)*zoom;
+  const wide=Math.max(356,Math.min(850,c.exploreDistance||760)),close=Math.min(wide,420),desired=(wide+(close-wide)*c.combatMix)*zoom;
   c.distance+=(desired-c.distance)*(1-Math.exp(-Math.max(0,dt)*5));c.autoDistance=c.distance;c.shoulder=28*c.combatMix;
  }
  function cameraPose(c){
