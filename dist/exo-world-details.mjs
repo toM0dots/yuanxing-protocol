@@ -93,25 +93,36 @@ vec4 soilWide=texture2D(worldDirt,mat2(.8,-.6,.6,.8)*groundUV*.37+vec2(.23,.63))
 float wreckZone=1.-smoothstep(650.,2200.,distance(surfaceP.xz,vec2(5500.,6500.)));
 float basinZone=1.-smoothstep(1400.,2800.,distance(surfaceP.xz,vec2(13400.,8000.)));
 float ashZone=max(wreckZone*.83,basinZone)*smoothstep(.60,.96,abs(surfaceN.y));
-vec3 ash=texture2D(worldAsh,surfaceP.xz/48.).rgb;
-soil=mix(soil,ash*mix(vec3(.63,.75,.78),vec3(.92,.78,.64),macro),ashZone);
+// Both the ash and forest masks reach exact zero across whole regions.
+// Compute derivatives before branching to preserve the original mip choices
+// on quads spanning a mask boundary.
+vec2 ashUV=surfaceP.xz/48.,ashDX=dFdx(ashUV),ashDY=dFdy(ashUV);
+if(ashZone>0.){
+ vec3 ash=textureGrad(worldAsh,ashUV,ashDX,ashDY).rgb;
+ soil=mix(soil,ash*mix(vec3(.63,.75,.78),vec3(.92,.78,.64),macro),ashZone);
+}
 rock=mix(rock,vec3(dot(rock,vec3(.2126,.7152,.0722)))*vec3(.65,.77,.83),basinZone*.8+wreckZone*.2);rock*=mix(.69,1.12,macro);
 // Weathering spans the world and every matching loose rock. Tilted mineral beds
 // break large cliff faces; grain and damp hollows retain the authored CC0 scans.
-float bedPhase=surfaceP.y*.026+sin(surfaceP.x*.009+surfaceP.z*.005)*.32+sin(surfaceP.z*.017)*.13;
-float beds=.5+.5*sin(bedPhase+sin(bedPhase*.37)*.9);
 float cliff=1.-smoothstep(.38,.83,abs(surfaceN.y));
-float seam=1.-smoothstep(.03,.17,abs(sin(bedPhase)));
-float brokenBed=.65+.35*smoothstep(.18,.8,macro+rockTexel.a*.25);
-// A second family of thinner shale laminations follows the bedding uphill.
-// Rust colours exposed lips, while oxide and water collect in the recesses.
-float fracture=bedPhase*4.73+rockTexel.a*.9+surfaceP.x*.0051+surfaceP.z*.0025;
-float lamina=sin(fracture+sin(fracture*.37)*.32);
-float oxide=smoothstep(.44,.8,rockTexel.a*.67+beds*.33)*cliff;
-float fissure=(1.-smoothstep(.015,.17,abs(lamina)))*cliff;
-rock*=mix(1.,.72+beds*.41-seam*.24*brokenBed-fissure*.27+lamina*.048,cliff);
-rock*=mix(vec3(1.),vec3(1.40,1.04,.79),oxide);
-rock=mix(rock,vec3(dot(rock,vec3(.2126,.7152,.0722)))*vec3(.88,.97,1.08),cliff*(.24+.12*(1.-macro)));
+float beds=0.,seam=0.,lamina=0.,oxide=0.,fissure=0.;
+// On gentle slopes every layer below has zero weight, including stratum
+// in the height field. Relief derivatives still run on the entire quad.
+if(cliff>0.){
+ float bedPhase=surfaceP.y*.026+sin(surfaceP.x*.009+surfaceP.z*.005)*.32+sin(surfaceP.z*.017)*.13;
+ beds=.5+.5*sin(bedPhase+sin(bedPhase*.37)*.9);
+ seam=1.-smoothstep(.03,.17,abs(sin(bedPhase)));
+ float brokenBed=.65+.35*smoothstep(.18,.8,macro+rockTexel.a*.25);
+ // A second family of thinner shale laminations follows the bedding uphill.
+ // Rust colours exposed lips, while oxide and water collect in the recesses.
+ float fracture=bedPhase*4.73+rockTexel.a*.9+surfaceP.x*.0051+surfaceP.z*.0025;
+ lamina=sin(fracture+sin(fracture*.37)*.32);
+ oxide=smoothstep(.44,.8,rockTexel.a*.67+beds*.33)*cliff;
+ fissure=(1.-smoothstep(.015,.17,abs(lamina)))*cliff;
+ rock*=mix(1.,.72+beds*.41-seam*.24*brokenBed-fissure*.27+lamina*.048,cliff);
+ rock*=mix(vec3(1.),vec3(1.40,1.04,.79),oxide);
+ rock=mix(rock,vec3(dot(rock,vec3(.2126,.7152,.0722)))*vec3(.88,.97,1.08),cliff*(.24+.12*(1.-macro)));
+}
 float sediment=${ground?'smoothstep(.65,.96,abs(surfaceN.y))*.88':'0.0'};
 float scanHeight=mix(rockTexel.a,soilTexel.a,sediment);
 soil*=mix(vec3(.74,.80,.82),vec3(1.04,.98,.85),macro);
@@ -147,8 +158,14 @@ float highForest=clamp((surfaceP.y-350.)/650.,0.,1.);
 float forest=clamp((wetMeadow*.88+westMeadow*.35+eastMeadow*.30-.25)*1.6*(1.-burn)*(1.-highForest),0.,1.)*(.20+.80*smoothstep(.18,.79,plantPatch));
 vec2 plantUV=surfaceP.xz/36.;
 vec4 meadow=mix(texture2D(worldGrass,plantUV),texture2D(worldGrass,mat2(.8,-.6,.6,.8)*plantUV*.73+vec2(.31,.71)),.28);
-vec3 litter=mix(texture2D(worldForest,plantUV*.82).rgb,texture2D(worldForest,mat2(.6,-.8,.8,.6)*plantUV*.47+vec2(.19,.63)).rgb,.28);
-float plantRelief=mix(texture2D(worldGrassRelief,plantUV).r,texture2D(worldForestRelief,plantUV*.82).r,forest*.62);
+vec2 leafUV=plantUV*.82,leafWide=mat2(.6,-.8,.8,.6)*plantUV*.47+vec2(.19,.63);
+vec2 leafDX=dFdx(leafUV),leafDY=dFdy(leafUV),leafWideDX=dFdx(leafWide),leafWideDY=dFdy(leafWide);
+vec3 litter=vec3(0.);
+float plantRelief=texture2D(worldGrassRelief,plantUV).r;
+if(forest>0.){
+ litter=mix(textureGrad(worldForest,leafUV,leafDX,leafDY).rgb,textureGrad(worldForest,leafWide,leafWideDX,leafWideDY).rgb,.28);
+ plantRelief=mix(plantRelief,textureGrad(worldForestRelief,leafUV,leafDX,leafDY).r,forest*.62);
+}
 vec3 livingSoil=mix(meadow.rgb*1.65*mix(vec3(1.02,1.00,.70),vec3(.62,1.16,.57),smoothstep(.35,.85,living))*(.92+.12*plantPatch),litter*vec3(.64,.77,.57),forest*.82);
 // Wet basalt palette. The CC0 scans are warm desert stone; keep a fifth of
 // their hue for mineral variety and grade toward graphite basalt and damp grit.
@@ -296,10 +313,12 @@ if(rippleWeight>.012){
 }`:''}
 normal=normalize(mix(normal,waterNormal,puddle*.974));`);
   if(trail)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`// Thin water above the soil picks up more sky at grazing incidence.
-float rainView=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-float rainFresnel=.025+.975*pow(1.-rainView,5.);
-vec3 skyGlimpse=mix(vec3(.32,.53,.78),vec3(.88,.86,.77),1.-rainView);
-outgoingLight=mix(outgoingLight,skyGlimpse,rainFresnel*puddle*.54);
+if(puddle>0.){
+ float rainView=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+ float rainFresnel=.025+.975*pow(1.-rainView,5.);
+ vec3 skyGlimpse=mix(vec3(.32,.53,.78),vec3(.88,.86,.77),1.-rainView);
+ outgoingLight=mix(outgoingLight,skyGlimpse,rainFresnel*puddle*.54);
+}
 #include <opaque_fragment>`);
   s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
 #ifdef USE_FOG

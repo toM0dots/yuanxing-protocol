@@ -1,6 +1,6 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
-import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs';
+import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs?v=20261220-frame118';
 
 // Manufactured components use the same metres, CC0 scans and packed PBR maps
 // as the exterior. Shapes are authored in physical units before batching.

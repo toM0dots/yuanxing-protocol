@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs?v=73';
+import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs?v=20261220-frame118';
 import {exteriorDetailKit} from './exo-exterior-kit.mjs?v=20261106-exterior86';
 
 // Shallow, conforming surface dressing. Heights stay below a footstep and are

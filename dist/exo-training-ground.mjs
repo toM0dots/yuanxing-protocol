@@ -1,9 +1,9 @@
-import {drawStoryComposition} from './exo-room-story-art.mjs?v=20261110-props1';
+import {drawStoryComposition} from './exo-room-story-art.mjs?v=20261220-frame118';
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
-import {createCampusBuilder,createCampusMaterials} from './exo-campus-materials.mjs';
-import {scannedMaterial} from './exo-world-details.mjs?v=20261219-living114';
-import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261107-performance89';
+import {createCampusBuilder,createCampusMaterials} from './exo-campus-materials.mjs?v=20261220-frame118';
+import {scannedMaterial} from './exo-world-details.mjs?v=20261220-frame118';
+import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261220-frame118';
 
 /* Authored maintenance architecture with physical-density scanned PBR surfaces.
    Signs and barriers keep the coordinate contract used by the lesson model. */

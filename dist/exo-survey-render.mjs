@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {batchRigidModel} from './exo-render-optimization.mjs?v=20261110-armory1';
+import {batchRigidModel} from './exo-render-optimization.mjs?v=20261220-frame118';
 // Reused workshop textures; no new texture requests, shadows or light sources.
 // Only nearby masts and the refuge yard submit draw calls.
 export function createSurveyWorld(scene,W,S,maps={}){

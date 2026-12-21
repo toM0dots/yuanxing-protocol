@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {createCreature,poseCreature,configureFaunaSurface} from './exo-creature-models.mjs?v=20261219-living114';
+import {createCreature,poseCreature,configureFaunaSurface} from './exo-creature-models.mjs?v=20261220-frame118';
 import {createCombatVFX,VFX,hash} from './exo-combat-vfx.mjs?v=69';
 export {createCreature,poseCreature,configureFaunaSurface};
 const colors=[0x55efcb,VFX.amber,VFX.green,0xff7449],violet=0xb685ff,UP=new T.Vector3(0,1,0),TAU=Math.PI*2;

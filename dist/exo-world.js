@@ -100,9 +100,10 @@ const ExoWorld=(()=>{
   for(const f of features){if(f.kind==='peak')continue;const q=Math.hypot((x-f.x)/f.rx,(y-f.y)/f.ry);z+=f.z*Math.exp(-q*q*1.55);if(f.kind==='pit'||f.kind==='basin')z+=(f.kind==='pit'?95:65)*Math.exp(-Math.pow((q-1.15)/.48,2));}
   if(typeof ExoCanyonV2!=='undefined')z=ExoCanyonV2.elevation(x,y,z);
   if(typeof ExoWreckWorld!=='undefined')z=ExoWreckWorld.elevation(x,y,z);
-  if(structuresReady){
-   let core=0;for(const p of landmarkData.placements){const distance=Math.hypot(x-p.x,y-p.y),t=clamp(1-(distance-p.radius)/Math.max(p.fade,680),0,1);const fade=clamp((distance-p.radius)/140,0,1);core=Math.max(core,1-fade*fade*(3-2*fade));if(t>0)z+=(p.z-z)*t*t*(3-2*t);}
-   let nearest=null,distance=Infinity;for(const s of structures){const d=Math.hypot(Math.max(Math.abs(x-s.x)-s.w/2-45,0),Math.max(Math.abs(y-s.y)-s.d/2-45,0));if(d<distance){distance=d;nearest=s;}}
+  const nearby=structuresReady&&gradeCells.get(Math.floor(x/512)*65536+Math.floor(y/512));
+  if(nearby){
+   let core=0;for(const p of nearby.landmarks){const distance=Math.hypot(x-p.x,y-p.y),t=clamp(1-(distance-p.radius)/Math.max(p.fade,680),0,1);const fade=clamp((distance-p.radius)/140,0,1);core=Math.max(core,1-fade*fade*(3-2*fade));if(t>0)z+=(p.z-z)*t*t*(3-2*t);}
+   let nearest=null,distance=Infinity;for(const s of nearby.structures){const d=Math.hypot(Math.max(Math.abs(x-s.x)-s.w/2-45,0),Math.max(Math.abs(y-s.y)-s.d/2-45,0));if(d<distance){distance=d;nearest=s;}}
    if(nearest){const f=clamp(1-distance/420,0,1),t=f*f*(3-2*f),weight=core>=1?0:t*(1-core)/Math.max(.000001,1-core*t);z+=(nearest.z-z)*weight;}
   }
   if(structuresReady&&wilds)z=wilds.elevation(x,y,z);
@@ -152,6 +153,21 @@ const ExoWorld=(()=>{
  const layout=typeof ExoWorldLayout!=='undefined'?ExoWorldLayout:{facilities:[],lifts:[]};
  const structures=[...layout.lifts,...layout.facilities].map(p=>({...p,entrance:{...p.entrance},z:surfaceElevation(p.x,p.y)}));
  if(typeof ExoCanyonV2!=='undefined'){const C=ExoCanyonV2,p=C.world(38,0);structures.push({id:'k09-hero-hangar',name:'K–09 撤离机库',x:p.x,y:p.y,z:surfaceElevation(p.x,p.y),w:36*C.scale,d:22*C.scale,h:38*C.scale,visualScale:1,type:'hangar',sector:8,entrance:C.world(38,-17)});}
+ // Keep the authored blend order. Outside these boxes the landmark's
+ // weight and the structure's entire 420-unit grading falloff are zero.
+ const gradeCells=new Map();
+ function indexGrade(kind,item,rx,ry){
+  for(let i=Math.floor((item.x-rx)/512);i<=Math.floor((item.x+rx)/512);i++){
+   for(let j=Math.floor((item.y-ry)/512);j<=Math.floor((item.y+ry)/512);j++){
+    const key=i*65536+j;
+    let cell=gradeCells.get(key);
+    if(!cell){cell={landmarks:[],structures:[]};gradeCells.set(key,cell);}
+    cell[kind].push(item);
+   }
+  }
+ }
+ for(const p of landmarkData.placements){const radius=p.radius+Math.max(p.fade,680);indexGrade('landmarks',p,radius,radius);}
+ for(const s of structures)indexGrade('structures',s,s.w/2+45+420,s.d/2+45+420);
  structuresReady=true;
  // Add the survey cave after the explicit facility manifest: no extra lift,
  // no shifted building IDs, and no changes to existing save destinations.

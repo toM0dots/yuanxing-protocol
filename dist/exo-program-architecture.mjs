@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {PALETTE as C} from './exo-interior-kit.mjs?v=20261106-sites82';
+import {PALETTE as C} from './exo-interior-kit.mjs?v=20261220-frame118';
 
 // Architectural services follow the work done here. All floor details are flush;
 // overhead equipment stays above the mech; wall relief fits the collision margin.

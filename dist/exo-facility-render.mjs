@@ -1,10 +1,10 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
-import {createInteriorMaterials,createInstrumentAtlas,createInteriorBuilder,PALETTE as C} from './exo-interior-kit.mjs?v=20261106-sites82';
+import {createInteriorMaterials,createInstrumentAtlas,createInteriorBuilder,PALETTE as C} from './exo-interior-kit.mjs?v=20261220-frame118';
 
-import {drawProgramProp} from './exo-program-props.mjs?v=20261106-sites82';
-import {dressProgramRoom,evidenceHardware} from './exo-program-architecture.mjs?v=20261106-sites82';
-import {drawRoomStory} from './exo-room-story-art.mjs?v=20261110-props1';
+import {drawProgramProp} from './exo-program-props.mjs?v=20261220-frame118';
+import {dressProgramRoom,evidenceHardware} from './exo-program-architecture.mjs?v=20261220-frame118';
+import {drawRoomStory} from './exo-room-story-art.mjs?v=20261220-frame118';
 import {dressRooms} from './exo-interior-dressing.mjs?v=20261110-contact94c';
 
 // Detailed maintenance architecture shares the original physical deck. The

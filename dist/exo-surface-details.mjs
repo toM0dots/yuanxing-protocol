@@ -2,7 +2,7 @@
 // terrain's scanned rock shader and its world-space bedding, so mineral bands
 // continue through isolated spurs. No terrain, route or collision edits.
 import * as T from './assets/ev01/three.module.mjs';
-import {scannedMaterial,setSurfaceRain} from './exo-world-details.mjs?v=20261219-living114';
+import {scannedMaterial,setSurfaceRain} from './exo-world-details.mjs?v=20261220-frame118';
 
 const TAU=2*Math.PI;
 const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);

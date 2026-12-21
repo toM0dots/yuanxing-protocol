@@ -1,8 +1,8 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
-import {scannedMaterial} from './exo-world-details.mjs?v=20261219-living114';
-import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs';
-import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261107-performance89';
+import {scannedMaterial} from './exo-world-details.mjs?v=20261220-frame118';
+import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs?v=20261220-frame118';
+import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261220-frame118';
 
 /* Physical survey country beside K–09. The world module owns every traversable
    height and route; this layer adds rock/weathering, river water and equipment.

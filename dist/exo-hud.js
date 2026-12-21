@@ -39,11 +39,79 @@ const ExoHUD=(()=>{
   for(const [id,text] of [['site-investigation-floor',`B${a.level+1} · ${c.name}`],['site-investigation-question','留意设备旁的物件'],['site-investigation-next',c.count?'记下了 '+c.count+' 处发现 · 翻开日记':'走近物件按 E，看看留下了什么']]){const node=document.getElementById(id);if(node&&node.textContent!==text)node.textContent=text;}
  }
  function setText(node,value){if(!node)return;value=String(value);if(node.textContent!==value)node.textContent=value;}
- function update(s,t,b,u,now,yaw=0,campaign=null){
- const tool=document.getElementById('hud-system-tools');if(tool&&typeof ExoSystems!=='undefined'){const tow=ExoSystems.tow,summary=tow.summary();tool.hidden=!tow.enabled||s.active||t.active;document.getElementById('exo-field')?.classList.toggle('has-tow',!tool.hidden);if(!tool.hidden){setText(document.getElementById('hud-tow'),tow.state.mode==='aiming'?'松开发射':tow.state.mode==='attached'?'按住收索':'牵引索 X');document.getElementById('hud-tow')?.setAttribute('aria-label',tow.state.mode==='attached'?'按住收索，轻按松开':'按住瞄准牵引索，松开发射');setText(document.getElementById('tow-readout'),ExoSystems.towHUD());document.getElementById('tow-brace')?.setAttribute('aria-pressed',String(ExoSystems.bracing||tow.state.braced));const cal=document.getElementById('tow-calibrate');if(cal){cal.hidden=!summary.ready||summary.installed;setText(cal,summary.proposed?'安装修正':'拟合修正');}}}
-const hand=document.getElementById("exo-hand"),held=typeof ExoSystems!=="undefined"?ExoSystems.carry.hand():null;if(hand){hand.hidden=!held;if(held)setText(hand,"手持 "+held.name);}if(typeof ExoFacilityUI!=='undefined')ExoFacilityUI.status(u);dangerStatus(u,b);flightStatus(s,t,b,u);mapStatus(u);routeStatus(u,s.active||t.active,yaw,campaign);const q=id=>document.getElementById(id),e=b.enemies.find(e=>e.id===b.target&&e.hp>0),p=ExoWorld.portal(u),field=q('exo-field');if(field&&field.dataset)field.dataset.scene=ExoWorld.scene(u.x,u.y);setText(q('hud-location'),ExoWorld.region(u.x,u.y));const target=q('hud-target');if(e){const distance=!s.active&&Number.isFinite(b.targetInfo?.distance)?b.targetInfo.distance:Math.hypot(e.x-u.x,e.y-u.y),d=Math.round(distance),band=distance<80?'过近 · 请退后':distance<=220?'近距':distance<=450?'中距':'远距',f=s.active?ExoFireControl.features(u,e):null,motion=f&&Math.abs(f.lead)>.08?'横移 '+(f.lead>0?'→':'←'):'静止';setText(target,`${ExoSandbox.name(e)} · ${s.active?ExoFireControl.metres(distance):Math.round(distance/18)} m${e.action?.phase==='windup'?' · '+({charge:'冲锋蓄力 · 侧向闪避',pounce:'扑击准备',mortar:'孢子锁定 · 离开圆圈',shockwave:'冲击波蓄力 · 远离',volley:'弹幕蓄力',spit:'酸液蓄力'}[e.action.kind]||'蓄力'):''}${s.active?' · '+band+' · '+motion:' · '+({fireable:b.aimAssist===false?'射程内 · 前向射击':'可射击',blocked:'有遮挡',detected:'已发现 · 超出炮程'}[b.targetInfo?.kind]||'已发现')}`);target.dataset&&(target.dataset.rank=e.level||1);if(target.dataset)target.dataset.lock=s.active?'training':b.targetInfo?.kind||'detected'}else setText(target,'');
-  if(!s.active){for(const [id,cool,cost,key,label] of [['saber',b.saberCooldown||0,12,'J','光束军刀'],['missile',b.missileCooldown||0,30,'K','追踪导弹']]){const el=q(id==='saber'?'exo-saber':'exo-missiles'),status=q(id+'-status');if(!el||!status)continue;const locked=typeof ExoArmory!=='undefined'&&!ExoArmory.has(id==='saber'?'saber':'cannon'),unavailable=locked||b.down>0||cool>0||u.energy<cost;el.hidden=locked;el.disabled=unavailable;el.dataset.ready=String(!unavailable);el.dataset.locked=String(locked);setText(status,locked?'未研制':b.down>0?'暂时无法行动':cool>0?cool.toFixed(1)+'s':u.energy<cost?'能量不足':key+' · '+cost+' 能量');}}
-  if(typeof ExoArmory!=='undefined'){setText(q('exo-cores-n'),String(ExoArmory.energy));setText(q('exo-alloy-n'),String(ExoArmory.metal));for(const node of document.querySelectorAll?.('.hud-keyboard [data-stage]')||[])node.hidden=!ExoArmory.has(node.dataset.stage);}
+ // Repeated writes to reflected properties (hidden, disabled, data-*) can
+ // invalidate style even when their values have not changed.
+ const q=id=>document.getElementById(id);
+ function set(node,key,value){if(node&&node[key]!==value)node[key]=value;}
+ function hide(node,value){set(node,'hidden',!!value);}
+ function attribute(node,key,value){
+  if(node&&node.getAttribute?.(key)!==String(value))node.setAttribute?.(key,String(value));
+ }
+ const stageKeys=new WeakMap();
+ const weapons=[
+  {button:'exo-saber',status:'saber-status',stage:'saber',timer:'saberCooldown',cost:12,key:'J'},
+  {button:'exo-missiles',status:'missile-status',stage:'cannon',timer:'missileCooldown',cost:30,key:'K'}
+ ];
+ let lampRevision,lampSummary;
+ function update(s,t,b,u,now,yaw=0,campaign=null,interaction){
+  const field=q('exo-field'),training=s.active||t.active;
+  const systems=typeof ExoSystems!=='undefined'?ExoSystems:null;
+  const tool=q('hud-system-tools');
+  if(tool&&systems){
+   const tow=systems.tow;
+   hide(tool,!tow.enabled||training);
+   field?.classList.toggle('has-tow',!tool.hidden);
+   if(!tool.hidden){
+    const button=q('hud-tow'),mode=tow.state.mode;
+    setText(button,mode==='aiming'?'松开发射':mode==='attached'?'按住收索':'牵引索 X');
+    attribute(button,'aria-label',mode==='attached'?'按住收索，轻按松开':'按住瞄准牵引索，松开发射');
+    setText(q('tow-readout'),systems.towHUD());
+    attribute(q('tow-brace'),'aria-pressed',systems.bracing||tow.state.braced);
+    const cal=q('tow-calibrate');
+    if(cal){
+     const summary=tow.summary();
+     hide(cal,!summary.ready||summary.installed);
+     setText(cal,summary.proposed?'安装修正':'拟合修正');
+    }
+   }
+  }
+  const hand=q('exo-hand'),held=systems?.carry.hand();
+  hide(hand,!held);
+  if(held)setText(hand,"手持 "+held.name);
+  if(typeof ExoFacilityUI!=='undefined')ExoFacilityUI.status(u);
+  dangerStatus(u,b);
+  flightStatus(s,t,b,u);
+  mapStatus(u);
+  const nav=ExoWorld.navigation(u);
+  routeStatus(u,training,yaw,campaign,nav);
+  const e=b.enemies.find(e=>e.id===b.target&&e.hp>0);
+  if(field?.dataset)set(field.dataset,'scene',ExoWorld.scene(u.x,u.y));
+  setText(q('hud-location'),ExoWorld.region(u.x,u.y));
+  const target=q('hud-target');
+  if(e){const distance=!s.active&&Number.isFinite(b.targetInfo?.distance)?b.targetInfo.distance:Math.hypot(e.x-u.x,e.y-u.y),d=Math.round(distance),band=distance<80?'过近 · 请退后':distance<=220?'近距':distance<=450?'中距':'远距',f=s.active?ExoFireControl.features(u,e):null,motion=f&&Math.abs(f.lead)>.08?'横移 '+(f.lead>0?'→':'←'):'静止';setText(target,`${ExoSandbox.name(e)} · ${s.active?ExoFireControl.metres(distance):Math.round(distance/18)} m${e.action?.phase==='windup'?' · '+({charge:'冲锋蓄力 · 侧向闪避',pounce:'扑击准备',mortar:'孢子锁定 · 离开圆圈',shockwave:'冲击波蓄力 · 远离',volley:'弹幕蓄力',spit:'酸液蓄力'}[e.action.kind]||'蓄力'):''}${s.active?' · '+band+' · '+motion:' · '+({fireable:b.aimAssist===false?'射程内 · 前向射击':'可射击',blocked:'有遮挡',detected:'已发现 · 超出炮程'}[b.targetInfo?.kind]||'已发现')}`);
+   set(target.dataset,'rank',String(e.level||1));
+   set(target.dataset,'lock',s.active?'training':b.targetInfo?.kind||'detected');
+  }else setText(target,'');
+  if(!s.active)for(const weapon of weapons){
+   const el=q(weapon.button),status=q(weapon.status);
+   if(!el||!status)continue;
+   const {timer,cost,key,stage}=weapon,cool=b[timer]||0;
+   const locked=typeof ExoArmory!=='undefined'&&!ExoArmory.has(stage);
+   const unavailable=locked||b.down>0||cool>0||u.energy<cost;
+   hide(el,locked);
+   set(el,'disabled',unavailable);
+   set(el.dataset,'ready',String(!unavailable));
+   set(el.dataset,'locked',String(locked));
+   setText(status,locked?'未研制':b.down>0?'暂时无法行动':cool>0?cool.toFixed(1)+'s':u.energy<cost?'能量不足':key+' · '+cost+' 能量');
+  }
+  if(typeof ExoArmory!=='undefined'){
+   setText(q('exo-cores-n'),ExoArmory.energy);
+   setText(q('exo-alloy-n'),ExoArmory.metal);
+   if(field){
+    if(!stageKeys.has(field))stageKeys.set(field,document.querySelectorAll?.('.hud-keyboard [data-stage]')||[]);
+    for(const node of stageKeys.get(field))hide(node,!ExoArmory.has(node.dataset.stage));
+   }
+  }
   if(s.active){
     const stage=q('hud-course-stage'),last=s.logs.at(-1);
     const key=[last?.id,s.attempt,s.battle.mainKills,s.completed,!!s.installed,s.assist,s.steps].join('|');
@@ -60,38 +128,79 @@ const hand=document.getElementById("exo-hand"),held=typeof ExoSystems!=="undefin
    const hp=Math.max(0,Math.min(100,Math.ceil(b.hp)));
    if(armor.dataset.value!==String(hp)){armor.style.width=hp+'%';armor.dataset.value=String(hp);armor.classList.toggle('low',hp<35);}
   }
-  const context=q('hud-context'),item=typeof Exo!=='undefined'?Exo.interaction():null,core=ExoWorld.caveData?.core,nearCore=core&&Math.hypot(u.x-core.x,u.y-core.y)<160,facility=ExoWorld.buildingPortal?.(u),node=ExoWorld.interior?ExoFacilities.near(u):null;
-  const fallback=node?node.clue?(ExoFacilities.done(node)?'再看一遍':node.clue.verb):(ExoFacilities.done(node)?'已完成 · ':'')+node.name:p?(p.id==='exit'?'返回地表':'进入'+p.name):facility?'进入 '+ExoFacilities.label(facility):nearCore?'扫描矿核':'';
-  context.hidden=s.active||t.active||b.down>0||!!u.flight||!!b.trial||(!item&&!fallback);
-  const batteryButton=q('hud-battery');if(batteryButton){const carry=typeof ExoSystems!=='undefined'?ExoSystems.carry:null;batteryButton.hidden=s.active||t.active||!(carry?.count||carry?.hand()||item?.kind==='thing'||item?.lamp?.kind==='cache'||item?.kind==='system');}
+  const context=q('hud-context');
+  const item=interaction!==undefined?interaction:typeof Exo!=='undefined'?Exo.interaction():null;
+  const node=ExoWorld.interior?ExoFacilities.near(u):null;
+  let fallback='';
+  if(!item?.label){
+   const core=ExoWorld.caveData?.core,nearCore=core&&Math.hypot(u.x-core.x,u.y-core.y)<160;
+   const p=ExoWorld.portal(u),facility=ExoWorld.buildingPortal?.(u);
+   fallback=node?node.clue?(ExoFacilities.done(node)?'再看一遍':node.clue.verb):(ExoFacilities.done(node)?'已完成 · ':'')+node.name:p?(p.id==='exit'?'返回地表':'进入'+p.name):facility?'进入 '+ExoFacilities.label(facility):nearCore?'扫描矿核':'';
+  }
+  const consoleOpen=!!q('exo-survey-console')?.isConnected||!!ExoFieldStory.panelOpen;
+  hide(context,consoleOpen||training||b.down>0||u.flight||b.trial||(!item&&!fallback));
+  const batteryButton=q('hud-battery');
+  if(batteryButton)hide(batteryButton,training||!(held||systems?.carry.count||item?.kind==='thing'||item?.lamp?.kind==='cache'||item?.kind==='system'));
   const label=item?.label||fallback,detail=item?.detail||(node?'现场物件 · 走近查看':'接驳口');
-  const consoleOpen=!!document.getElementById('exo-survey-console')?.isConnected||!!ExoFieldStory.panelOpen;field?.classList.toggle('interaction-open',consoleOpen);field?.classList.toggle('has-radio',ExoFieldStory.speaking);if(consoleOpen)context.hidden=true;
+  field?.classList.toggle('interaction-open',consoleOpen);
+  field?.classList.toggle('has-radio',ExoFieldStory.speaking);
   const key=label+'|'+detail;if(context.dataset.prompt!==key){context.dataset.prompt=key;context.dataset.kind=item?.kind||'facility';context.setAttribute('aria-label',label+'，按 E 或点击');context.innerHTML='<span class="hud-context-key">E</span><strong>'+label+'</strong>';}
-  const recall=q('hud-story-recall'),nav=ExoWorld.navigation(u),goal=campaign?.state.started?campaign.objective():null,lost=goal&&!goal.finished&&!['listen','acknowledge'].includes(goal.action)&&!(item?.kind==='station'&&goal.action==='fire')&&(!nav||nav.offRoad||!nav.target.story);if(!lost)offRouteSince=0;else if(!offRouteSince)offRouteSince=now;if(recall)recall.hidden=!!s.active||!!t.active||!!b.trial||!!ExoWorld.cave||consoleOpen||!lost||now-offRouteSince<2500;
+  const recall=q('hud-story-recall'),goal=campaign?.state.started?campaign.objective():null,lost=goal&&!goal.finished&&!['listen','acknowledge'].includes(goal.action)&&!(item?.kind==='station'&&goal.action==='fire')&&(!nav||nav.offRoad||!nav.target.story);if(!lost)offRouteSince=0;else if(!offRouteSince)offRouteSince=now;hide(recall,training||b.trial||ExoWorld.cave||consoleOpen||!lost||now-offRouteSince<2500);
 
-  if(typeof ExoLampRepair!=='undefined'){const cells=q('exo-cells'),sum=ExoLampRepair.summary();if(cells){cells.hidden=s.active||t.active;setText(q('exo-cells-n'),String(sum.cells));if(q('exo-cells-max'))q('exo-cells-max').hidden=typeof ExoSystems!=='undefined'&&!ExoSystems.available;cells.title='已修好的灯 '+sum.fixed+' / '+sum.total;}}
+  const cells=q('exo-cells');
+  if(cells&&typeof ExoLampRepair!=='undefined'){
+   // Modern inventory changes (including repairs) advance this revision.
+   // Keep reading the legacy save directly when there is no revision.
+   const revision=systems?.available?systems.things?.revision:undefined;
+   if(revision===undefined||lampRevision!==revision){
+    lampRevision=revision;
+    lampSummary=ExoLampRepair.summary();
+   }
+   hide(cells,training);
+   setText(q('exo-cells-n'),lampSummary.cells);
+   hide(q('exo-cells-max'),systems&&!systems.available);
+   set(cells,'title','已修好的灯 '+lampSummary.fixed+' / '+lampSummary.total);
+  }
   const raw=q('exo-radio').textContent;if(raw!==lastMessage){lastMessage=raw;messageAt=now;const shot=s.logs.at(-1);noticeDuration=s.active&&/已记录/.test(raw)?1500:4000;setText(q('hud-notice'),s.active&&/已记录/.test(raw)&&shot?`样本 #${shot.id} · ${ExoFireControl.metres(shot.distance)} m · 磁 ${shot.wind>=0?'+':''}${shot.wind.toFixed(1)} · 横移 ${Math.abs(shot.lead)>.08?(shot.lead>0?'→':'←'):'静止'}`:raw);}
-  q('hud-notice').style.opacity=!observation&&!ExoFieldStory.speaking&&!consoleOpen&&now-messageAt<noticeDuration?'1':'0';
+  set(q('hud-notice').style,'opacity',!observation&&!ExoFieldStory.speaking&&!consoleOpen&&now-messageAt<noticeDuration?'1':'0');
   fieldObservation(u,b,now);
  }
  function observeObject(clue){observation={...clue,remaining:16};observationAt=performance.now();const q=id=>document.getElementById(id),el=q('field-observation');if(!el)return;el.hidden=false;setText(q('field-observation-title'),clue.object);setText(q('field-observation-copy'),clue.observation);q('field-observation-read').setAttribute('onclick',"Exo.readRecord('"+clue.id+"')");const other=q('exp-transmission');if(other)other.hidden=true;}
  function dismissObservation(){observation=null;const el=document.getElementById('field-observation');if(el)el.hidden=true;}
  function fieldObservation(u,b,now){const q=id=>document.getElementById(id),panel=q('field-observation'),cue=q('field-cue');if(!panel||!cue)return;const danger=b.down>0||b.bolts?.some(b=>b.enemy)||b.hazards?.length||b.enemies?.some(e=>e.hp>0&&Math.hypot(e.x-u.x,e.y-u.y)<650),paused=q('modal')?.open;
-  if(observation){if(!danger&&!paused)observation.remaining-=Math.max(0,Math.min(.1,(now-observationAt)/1000));if(observation.remaining<=0)dismissObservation();}observationAt=now;panel.hidden=!observation||!!danger||!!paused;
+  if(observation){if(!danger&&!paused)observation.remaining-=Math.max(0,Math.min(.1,(now-observationAt)/1000));if(observation.remaining<=0)dismissObservation();}observationAt=now;hide(panel,!observation||danger||paused);
   const near=!observation&&!danger&&!paused&&typeof ExoFieldClues!=='undefined'?ExoFieldClues.nearby(ExoWorld.interior,u,ExoFacilities.done):null;
   // Let the room be seen before describing it. A short object name appears
   // only at inspection distance; interpretation still follows a chosen action.
-  cue.hidden=!near||Math.hypot(u.x-near.node.x,u.y-near.node.y)>250;if(near&&!cue.hidden&&cue.textContent!==near.object)cue.textContent=near.object;
+  hide(cue,!near||Math.hypot(u.x-near.node.x,u.y-near.node.y)>250);if(near&&!cue.hidden&&cue.textContent!==near.object)cue.textContent=near.object;
  }
- function dangerStatus(u,b){const el=document.getElementById('hud-danger');if(!el)return;const d=ExoWorld.danger(u),r=u.terrainRisk;el.hidden=!d&&!r;if(el.hidden)return;const text=d?(d.fatal?'闯入禁区 · 机甲无法行动 · '+Math.ceil(b.down)+' 秒后返回营地':d.name+' · 距危险边界 '+Math.max(0,Math.round((d.distance-320)/18))+' m · 请立即返回'):r.name+' · '+(r.trained?(r.pass?'模型建议低速通过 · 留意路面':'模型建议绕行 · 风险制动已开启'):'先观察路面 · 地形判断尚未学会');if(el.textContent!==text)el.textContent=text;el.dataset.fatal=String(!!d?.fatal);}
+ function dangerStatus(u,b){const el=document.getElementById('hud-danger');if(!el)return;const d=ExoWorld.danger(u),r=u.terrainRisk;hide(el,!d&&!r);if(el.hidden)return;const text=d?(d.fatal?'闯入禁区 · 机甲无法行动 · '+Math.ceil(b.down)+' 秒后返回营地':d.name+' · 距危险边界 '+Math.max(0,Math.round((d.distance-320)/18))+' m · 请立即返回'):r.name+' · '+(r.trained?(r.pass?'模型建议低速通过 · 留意路面':'模型建议绕行 · 风险制动已开启'):'先观察路面 · 地形判断尚未学会');if(el.textContent!==text)el.textContent=text;set(el.dataset,'fatal',String(!!d?.fatal));}
  function caveAtlas(u){const data=ExoWorld.caveData,sx=x=>x/data.width*700,sy=y=>y/data.height*470;return `<div class="fc-panel"><div class="fc-eyebrow">SUBSURFACE / CONNECTED CAVERNS</div><h2>${ExoWorld.cave.name}</h2>${ExoWorld.cave.id==='survey'?'<button onclick="Exo.wildsMap()">查看河谷与洞口路线 ↗</button>':`<button onclick="Exo.regionArchive(${ExoWorld.cave.id==='basalt'?5:6},'interior')">查看洞穴图册 ↗</button>`}<p>${data.rooms.length} 座岩厅 · 连通隧道 · 青色灯标引路</p><svg class="exo-atlas" viewBox="0 0 700 470" role="img" aria-label="相连岩厅、入口与矿核的地下地图"><rect width="700" height="470" fill="#071822"/>${data.tunnels.map(t=>`<path d="M${sx(t.a.x)} ${sy(t.a.y)} L${sx(t.b.x)} ${sy(t.b.y)}" stroke="#477477" stroke-width="${t.r/data.width*700*2}" fill="none" stroke-linecap="round"/>`).join('')}${data.rooms.map(r=>`<ellipse cx="${sx(r.x)}" cy="${sy(r.y)}" rx="${r.r/data.width*700}" ry="${r.r/data.height*470}" fill="${r===data.core?'#67412c':'#163c45'}" stroke="#70c4be"/><text x="${sx(r.x)}" y="${sy(r.y)}" text-anchor="middle" fill="#d7f5ef" font-size="10">${r.id+1}</text>`).join('')}<circle cx="${sx(ExoWorld.entry.x)}" cy="${sy(ExoWorld.entry.y)}" r="6" fill="#8cffe0"/><text x="${sx(ExoWorld.entry.x)+10}" y="${sy(ExoWorld.entry.y)+4}" fill="#b6ffe8" font-size="11">升降台 / 返回地表</text><circle cx="${sx(data.core.x)}" cy="${sy(data.core.y)}" r="6" fill="#ffc27a"/><circle cx="${sx(u.x)}" cy="${sy(u.y)}" r="5" fill="white" stroke="#04121a" stroke-width="2"/></svg><div class="cave-room-index">${data.rooms.map(r=>`<span>${String(r.id+1).padStart(2,'0')} · ${r.name}</span>`).join('')}</div><p>白点是你，青点是入口，橙点是矿核。${ExoWorld.cave.id==='survey'?'这处勘测洞没有守卫。青灯标记稳固路面，避开橙灯旁的薄壳地面，到深处按 E 回收勘测核心。':'跟着灯标深入洞穴，击败矿核附近的守卫后按 E 扫描。'}地下无法起飞，可以按空格加速前进。</p><button class="primary" onclick="closeModal()">继续探索</button></div>`;}
- function flightStatus(s,t,b,u){if(s.active)return;const q=id=>document.getElementById(id),button=q('exo-flight');if(!button)return;const f=u.flight;const jetLocked=typeof ExoArmory!=='undefined'&&!ExoArmory.has('jetpack');button.closest?.('.hud-flight')?.toggleAttribute?.('hidden',jetLocked&&!f);setText(button,f?(f.mode==='landing'?'取消降落 · V':'降落 · V'):jetLocked?'喷气背包未研制':'起飞 · V');button.disabled=b.down>0||!!ExoWorld.cave||jetLocked&&!f;button.setAttribute?.('aria-pressed',String(!!f));q('exo-rise').hidden=q('exo-descend').hidden=!f;q('exo-rise').disabled=q('exo-descend').disabled=!f||b.down>0;setText(q('flight-readout'),f?Math.round(f.clearance/18)+' m 高度 · '+Math.round(Math.hypot(u.vx,u.vy)/18*3.6)+' km/h':'地面模式');setText(q('flight-mode'),f?(f.mode==='landing'?'请移到空地 · 自动降落':f.obstructed?'正在上升避开地形':f.boostLock?'能量恢复中':u.flightNotice==='高速推进'?'高速推进 · 松开方向键悬停':'R ↑ / C ↓ · 空格推进'):ExoWorld.cave?'地表可起飞':typeof ExoArmory!=='undefined'&&!ExoArmory.has('jetpack')?'空格 / Shift 小跑':'空格 / Shift 推进');q('exo-field').dataset.flying=String(!!f);}
- function routeStatus(u,paused,yaw,campaign){const panel=document.getElementById('hud-navigation');if(!panel)return;const nav=ExoWorld.navigation(u),objective=document.getElementById('campaign-hud'),shared=!!campaign?.state.started&&(!nav||nav.target.story);if(objective)objective.hidden=paused||!shared;setText(document.getElementById('campaign-hud-distance'),nav&&shared&&!nav.arrived?Math.max(1,Math.round(nav.remaining/18))+' m':'');panel.hidden=paused||!nav||shared;if(panel.hidden)return;
+ function flightStatus(s,t,b,u){
+  if(s.active)return;
+  const button=q('exo-flight');
+  if(!button)return;
+  const f=u.flight,jetLocked=typeof ExoArmory!=='undefined'&&!ExoArmory.has('jetpack');
+  const host=button.closest?.('.hud-flight');
+  if(host)hide(host,jetLocked&&!f);
+  setText(button,f?(f.mode==='landing'?'取消降落 · V':'降落 · V'):jetLocked?'喷气背包未研制':'起飞 · V');
+  set(button,'disabled',b.down>0||!!ExoWorld.cave||jetLocked&&!f);
+  attribute(button,'aria-pressed',!!f);
+  const rise=q('exo-rise'),descend=q('exo-descend');
+  hide(rise,!f);
+  hide(descend,!f);
+  set(rise,'disabled',!f||b.down>0);
+  set(descend,'disabled',!f||b.down>0);
+  setText(q('flight-readout'),f?Math.round(f.clearance/18)+' m 高度 · '+Math.round(Math.hypot(u.vx,u.vy)/18*3.6)+' km/h':'地面模式');
+  setText(q('flight-mode'),f?(f.mode==='landing'?'请移到空地 · 自动降落':f.obstructed?'正在上升避开地形':f.boostLock?'能量恢复中':u.flightNotice==='高速推进'?'高速推进 · 松开方向键悬停':'R ↑ / C ↓ · 空格推进'):ExoWorld.cave?'地表可起飞':jetLocked?'空格 / Shift 小跑':'空格 / Shift 推进');
+  set(q('exo-field').dataset,'flying',String(!!f));
+ }
+ function routeStatus(u,paused,yaw,campaign,nav){const panel=document.getElementById('hud-navigation');if(!panel)return;const objective=document.getElementById('campaign-hud'),shared=!!campaign?.state.started&&(!nav||nav.target.story);hide(objective,paused||!shared);setText(document.getElementById('campaign-hud-distance'),nav&&shared&&!nav.arrived?Math.max(1,Math.round(nav.remaining/18))+' m':'');hide(panel,paused||!nav||shared);if(panel.hidden)return;
   setText(document.getElementById('hud-nav-name'),nav.target.name);
   setText(document.getElementById('hud-nav-distance'),nav.arrived?(nav.target.story?'已到达 · 按 E 查看':'已到达'):(nav.offRoad?'偏离主路 · 跟随方向返回 · ':'沿路 ')+Math.max(1,Math.round(nav.remaining/18))+' m');
-  const angle=Math.atan2(nav.next.x-u.x,-(nav.next.y-u.y))+yaw,arrow=document.getElementById('hud-nav-arrow');setText(arrow,nav.arrived?'✓':'↑');arrow.style.transform=nav.arrived?'none':`rotate(${angle}rad)`;
+  const angle=Math.atan2(nav.next.x-u.x,-(nav.next.y-u.y))+yaw,arrow=document.getElementById('hud-nav-arrow');setText(arrow,nav.arrived?'✓':'↑');set(arrow.style,'transform',nav.arrived?'none':`rotate(${angle}rad)`);
  }
- function mapStatus(u){if(typeof ExoMapStatus==='undefined')return;const q=id=>document.getElementById(id),gate=q('exo-map-gate');if(!gate)return;const status=ExoMapStatus.snapshot(),inside=!ExoWorld.cave&&ExoCanyonV2.inZone(u.x,u.y,20);gate.hidden=(!inside&&!status.initializing)||!status.blocked;if(gate.hidden)return;setText(q('exo-map-title'),status.title);setText(q('exo-map-detail'),status.detail);q('exo-map-progress').value=status.percent;q('exo-map-progress').hidden=status.state==='error';q('exo-map-retry').hidden=status.state!=='error';gate.dataset.state=status.state;}
+ function mapStatus(u){if(typeof ExoMapStatus==='undefined')return;const q=id=>document.getElementById(id),gate=q('exo-map-gate');if(!gate)return;const status=ExoMapStatus.snapshot(),inside=!ExoWorld.cave&&ExoCanyonV2.inZone(u.x,u.y,20);hide(gate,(!inside&&!status.initializing)||!status.blocked);if(gate.hidden)return;setText(q('exo-map-title'),status.title);setText(q('exo-map-detail'),status.detail);set(q('exo-map-progress'),'value',status.percent);hide(q('exo-map-progress'),status.state==='error');hide(q('exo-map-retry'),status.state!=='error');set(gate.dataset,'state',status.state);}
  function menu(s,b){return `<div class="fc-panel"><div class="fc-eyebrow">EXPEDITION / CONTROL</div><h2>任务与机甲</h2><div class="fc-buttons"><button onclick="Exo.campaign()">当前任务与旅途记录</button><button onclick="Exo.journal('regions')">地区图册 · 36 张风景与设定图</button><button onclick="Exo.journal('upgrades')">我的等级与机甲升级</button></div><p>${ExoWorld.interior?'三层可探索设施：恢复供电、搜集档案、回收物资和核心。打开地图查看当前层，接驳大厅可修复装甲。':ExoWorld.cave?ExoWorld.cave.desc:'九个地区包含机库、精炼厂、观测站与前哨建筑，并由勘探道路相连。地下入口通向相连的岩厅与旧勘测通道。外缘红色禁区有无法交战的虚空利维坦，越界后机甲会立即无法行动。打开世界地图设定目的地，沿路标驾驶即可到达，无需切换地图。K–09 洞穴可直接走入。'}</p><div class="fc-buttons"><button onclick="closeModal();Exo.firstMission()">维修间 · 校准瞄准</button><button onclick="Exo.wildsMap()">河谷 · 沿途勘测</button><button onclick="closeModal();Exo.canyonExplore()">探索 K–09 层岩峡谷</button><button onclick="Exo.travel()">世界地图</button><button onclick="Exo.combatTrial()">异兽与武器试炼</button><button onclick="Exo.help()">操控说明</button><button onclick="closeModal();Exo.flagship()">HELIOS 旗舰机库</button><button onclick="Exo.graphics()">画面设置</button><button onclick="Exo.visualArchive()">远星画册</button><button onclick="Exo.audioToggle()" id="exo-sound">切换声音</button><button onclick="closeModal();Exo.toggleCockpit()">切换完整驾驶舱 / 开阔视野</button></div><p>装甲 ${Math.ceil(b.hp)} · 击败 ${b.kills} · 合金 ${b.scrap}。射击记录可以在瞄准设置中查看。</p><details><summary>AEGIS · 飞行系统</summary><p><b>V / 起飞与降落</b> · 开阔地表启动飞行，松开方向键自动悬停。再次按 V 平稳着陆。</p><p><b>R / C</b> · 上升 / 下降；手机按住左侧 ↑ / ↓ 按钮。</p><p><b>空格 / Shift / 推进按钮</b> · 高速飞行。起飞消耗 10 能量，推进持续耗能；巡航与悬停恢复能量。</p><p>峡谷岩壁会触发自动爬升。岩顶、陡坡与岩石上方无法降落；洞室与维修靶场使用地面驾驶。</p></details><details><summary>AEGIS · 武器配置</summary><p><b>F / 脉冲炮</b> · 按住连射，自动锁定近处目标。</p><p><b>J / 光束军刀</b> · 近距前方扇形斩击；12 能量，0.85 秒冷却。</p><p><b>K / 追踪导弹</b> · 三联追踪齐射与范围爆炸；30 能量，5.5 秒冷却。射程比脉冲炮更远，岩石可以阻挡导弹。</p><p>推进与特殊武器共用能量。开启勘测工具后，F 用来派出探测车；J、K 仍可使用武器。</p></details><details><summary>异星生物 · 攻击与应对</summary>${ExoSandbox.ranks.map((r,i)=>`<p><b>Lv.${i+1} ${r.species}</b> · 装甲 ${r.hp}<br>${r.tactic}</p>`).join('')}</details><button onclick="closeModal();Exo.intro()">返回标题</button><button class="primary" onclick="closeModal()">继续驾驶</button></div>`}
  function atlas(u,terrainState={},campaign=null){if(ExoWorld.interior)return ExoFacilityUI.atlas(u);if(ExoWorld.cave)return caveAtlas(u);if(typeof ExoSurveyUI!=='undefined')return ExoSurveyUI.atlas(u,campaign);const W=ExoWorld.surfaceWidth,H=ExoWorld.surfaceHeight,sx=x=>x/W*700,sy=y=>y/H*450,nav=ExoWorld.navigation(u),line=points=>points.map(p=>`${sx(p.x)},${sy(p.y)}`).join(' ');
   let marks='<path d="M18 90V450H700V0H175" fill="none" stroke="#e05279" stroke-width="15" opacity=".35"/><text x="495" y="440" fill="#ff8da5" font-size="11">外缘禁区 · 虚空利维坦</text>';for(const f of ExoWorld.features){for(const scale of [.6,1,1.4])marks+=`<ellipse cx="${sx(f.x)}" cy="${sy(f.y)}" rx="${f.rx/W*700*scale}" ry="${f.ry/H*450*scale}" fill="${f.kind==='peak'?'#97856b18':'#63cdd418'}" stroke="${f.kind==='peak'?'#d8b18366':'#83dce488'}"/>`;marks+=`<text x="${sx(f.x)}" y="${sy(f.y)-15}" fill="#b2b5a9" font-size="10">${f.name}</text>`}

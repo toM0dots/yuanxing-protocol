@@ -6,22 +6,50 @@ const ExoFieldChart=(()=>{
   const radius=146;
   function project(point,player,scale,edge=Infinity){
     const x=(point.x-player.x)*scale,y=(point.y-player.y)*scale;
+    if(edge===Infinity)return {x,y};
     const k=Math.min(1,edge/(Math.hypot(x,y)||1));
     return {x:x*k,y:y*k};
   }
   function draw(canvas,u,yaw,battle,now,objective){
     if(!canvas||canvas.width!==320)return;
-    const wide=canvas.dataset.wide==='yes',last=refresh.get(canvas);
-    if(last && wide===last.wide && now-last.t<80)return;
-    refresh.set(canvas,{t:now,wide});
+    const wide=canvas.dataset.wide==='yes';
+    let last=refresh.get(canvas);
+    if(last && wide===last.wide && now>=last.t && now-last.t<80)return;
+    if(!last){
+      last={threats:[]};
+      refresh.set(canvas,last);
+      canvas.addEventListener?.('contextrestored',()=>{last.t=-Infinity;last.x=undefined;});
+    }
     if(!relief.src)relief.src='assets/ui/field-relief.png';
     const world=ExoWorld,nav=world.navigation(u);
     const scale=radius/(wide?3050:1260);
+    // A stationary pilot can look at the same chart for thousands of frames.
+    // Compare the exact inputs to the painted pixels. Updating the timestamp
+    // only on a repaint leaves the next move free to render immediately.
+    const ready=!!(relief.complete&&relief.naturalWidth);
+    const route=nav&&!nav.arrived?nav.route.points:null;
+    const destination=nav?.target||objective?.point;
+    const valley=typeof ExoValley!=='undefined'?ExoValley:null;
+    const marker=valley?.objective?.().id,signal=valley?.story?.signal;
+    const threats=last.threats;
+    let n=0,moved=false;
+    for(const p of battle.enemies){
+      if(!(p.hp>0&&p.alert>0)||Math.abs((p.x-u.x)*scale)>160||Math.abs((p.y-u.y)*scale)>160)continue;
+      if(threats[n]!==p.x||threats[n+1]!==p.y)moved=true;
+      threats[n++]=p.x;threats[n++]=p.y;
+    }
+    if(!moved&&n===threats.length&&last.wide===wide&&last.x===u.x&&last.y===u.y&&
+       last.yaw===yaw&&last.ready===ready&&last.route===route&&last.dx===destination?.x&&
+       last.dy===destination?.y&&last.survey===ExoSurvey.revision&&last.marker===marker&&
+       last.signal===signal&&last.area===world.cave&&last.height===canvas.height)return;
+    threats.length=n;
+    Object.assign(last,{t:now,wide,x:u.x,y:u.y,yaw,ready,route,dx:destination?.x,dy:destination?.y,
+      survey:ExoSurvey.revision,marker,signal,area:world.cave,height:canvas.height});
     const g=canvas.getContext('2d');
     g.save();
     g.translate(160,160);
     g.fillStyle='#285870';g.fillRect(-160,-160,320,320);
-    if(relief.complete&&relief.naturalWidth){
+    if(ready){
       g.drawImage(relief,-u.x*scale,-u.y*scale,world.width*scale,world.height*scale);
     }
     const local=p=>project(p,u,scale);
@@ -48,8 +76,8 @@ const ExoFieldChart=(()=>{
     }
     for(const p of ExoStoryRoute.beacons)dot(p,wide?2.2:4,p.side?'#ffd88a':'#b3fff2','#216473');
     world.camps.forEach((c,i)=>{if(ExoSurvey.known(i)||ExoSurvey.canReturn(i))dot(c,8,'#157879','#f5ffdc');});
-    for(const p of battle.enemies)if(p.hp>0&&p.alert>0)dot(p,5,'#fb8767','#793f2d');
-    if(typeof ExoValley!=='undefined')ExoValley.landmarks(g,u,scale);
+    for(let i=0;i<n;i+=2)dot({x:threats[i],y:threats[i+1]},5,'#fb8767','#793f2d');
+    valley?.landmarks(g,u,scale);
     const shade=g.createRadialGradient(0,0,70,0,0,162);
     shade.addColorStop(0,'#10324800');shade.addColorStop(1,'#132c4669');
     g.fillStyle=shade;g.fillRect(-160,-160,320,320);
@@ -60,7 +88,6 @@ const ExoFieldChart=(()=>{
     g.beginPath();g.moveTo(0,-24);g.lineTo(16,17);g.lineTo(0,10);g.lineTo(-16,17);g.closePath();
     g.lineJoin='round';g.lineWidth=8;g.strokeStyle='#214056';g.stroke();
     g.lineWidth=4;g.strokeStyle='#fff';g.stroke();g.fillStyle='#29e3e0';g.fill();g.restore();
-    const destination=nav?.target||objective?.point;
     if(destination){
       const p=project(destination,u,scale,radius-16);
       if(Math.hypot(p.x,p.y)>27){

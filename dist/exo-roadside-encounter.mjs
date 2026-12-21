@@ -1,6 +1,6 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeVertices} from './assets/ev01/BufferGeometryUtils.mjs';
-import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs?v=73';
+import {createCampusMaterials,createCampusBuilder} from './exo-campus-materials.mjs?v=20261220-frame118';
 
 // One authored roadside vignette, reusing loaded scans and one static batch per
 // material. Open escape lanes and the real road remain outside the outcrops.

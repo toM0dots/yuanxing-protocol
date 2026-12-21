@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {PALETTE as C} from './exo-interior-kit.mjs?v=20261106-sites82';
+import {PALETTE as C} from './exo-interior-kit.mjs?v=20261220-frame118';
 import {roomStorySlots,storyFamily} from './exo-room-stories.mjs?v=20261110-props1';
 
 // Native, solid scene compositions. Every mesh is packed into the room's

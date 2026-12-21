@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261107-performance89';
+import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261220-frame118';
 
 // Repairable and drainable lanterns (ExoLampRepair). Each is its own small batch
 // of the shared field-lantern model, so its optical core, ground spill and real

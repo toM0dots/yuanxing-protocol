@@ -2,7 +2,7 @@ const ExoFacilityUI=(()=>{
  const F=()=>ExoFacilities.active;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const call=(name,...args)=>esc('Exo.'+name+'('+args.map(value=>JSON.stringify(value)).join(',')+')');
- function status(u){const a=F(),el=document.getElementById('hud-facility');if(!el)return;el.hidden=!a;if(!a)return;const p=ExoFacilities.progress(a.structure),room=ExoFacilities.roomAt(u),text=`${a.name} · B${a.level+1}/B3\n${room?.name||'连接廊道'} · 已探索 ${p.visited.length}/39 间\n${ExoFacilities.objective()}`;if(el.textContent!==text)el.textContent=text;}
+ function status(u){const a=F(),el=document.getElementById('hud-facility');if(!el)return;if(el.hidden!==!a)el.hidden=!a;if(!a)return;const p=ExoFacilities.progress(a.structure),room=ExoFacilities.roomAt(u),text=`${a.name} · B${a.level+1}/B3\n${room?.name||'连接廊道'} · 已探索 ${p.visited.length}/39 间\n${ExoFacilities.objective()}`;if(el.textContent!==text)el.textContent=text;}
  function record(a,index){
   const clue=typeof ExoFieldClues!=='undefined'?ExoFieldClues.get(a.structure,index):null;if(clue)return {title:clue.object};
   if(typeof ExoLore!=='undefined'&&ExoLore.siteRecord)return ExoLore.siteRecord(a.structure,index);

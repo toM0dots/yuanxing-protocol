@@ -1,5 +1,6 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
+import {cullStaticRanges} from './exo-render-optimization.mjs?v=20261220-frame118';
 
 // Beyond the western escarpment. Only a handful of skyline pixels are lit by
 // the relay at this distance, so all panel lights share one vertex attribute.
@@ -133,7 +134,7 @@ function relay(material){
   const a=Math.max(0,p.getX(j)-650);
   p.setXYZ(j,p.getX(j)-a*.43,p.getY(j),p.getZ(j)-a*.92);
  }
- m.geometry.computeVertexNormals();return m;
+ m.geometry.computeVertexNormals();return cullStaticRanges(m,48);
 }
 
 function courier(material){

@@ -1,5 +1,6 @@
 import * as T from './assets/ev01/three.module.mjs';
 import {mergeGeometries} from './assets/ev01/BufferGeometryUtils.mjs';
+import {cullStaticRanges} from './exo-render-optimization.mjs?v=20261220-frame118';
 import {applyPackedPBR} from './exo-packed-materials.mjs?v=59';
 
 /* K–09 industrial material family. Reuses the already loaded Poly Haven CC0
@@ -89,6 +90,8 @@ export function createCampusBuilder(materials){
   const cylinder=(p,s,c,r=[0,0,0],k=0)=>add(new T.CylinderGeometry(1,1,1,16),p,s,c,r,k);
   const sphere=(p,s,c,k=0)=>add(new T.SphereGeometry(1,12,8),p,s,c,[0,0,0],k);
   function beam(a,b,r,color,kind=0){const A=new T.Vector3(...a),B=new T.Vector3(...b),g=new T.CylinderGeometry(r,r,A.distanceTo(B),8);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),B.clone().sub(A).normalize()));g.translate(...A.add(B).multiplyScalar(.5).toArray());add(g,[0,0,0],[1,1,1],color,[0,0,0],kind);}
-  function finish(){const group=new T.Group();bins.forEach((list,i)=>{if(!list.length)return;const geometry=mergeGeometries(list);list.forEach(g=>g.dispose());const mesh=new T.Mesh(geometry,materials[i]);mesh.name=materials[i].name;mesh.castShadow=![2,4,6,8].includes(i);mesh.receiveShadow=i!==2;mesh.userData.surface=i;mesh.userData.physicalTileSize=density[i];mesh.userData.parts=counts[i];group.add(mesh);});return group;}
+  function finish(){const group=new T.Group();bins.forEach((list,i)=>{if(!list.length)return;const geometry=mergeGeometries(list);list.forEach(g=>g.dispose());const mesh=new T.Mesh(geometry,materials[i]);mesh.name=materials[i].name;mesh.castShadow=![2,4,6,8].includes(i);mesh.receiveShadow=i!==2;mesh.userData.surface=i;mesh.userData.physicalTileSize=density[i];mesh.userData.parts=counts[i];
+    if(geometry.attributes.position.count>12000&&!mesh.material.transparent&&mesh.material.name.startsWith('K09 /'))cullStaticRanges(mesh);
+    group.add(mesh);});return group;}
   return {add,box,cylinder,sphere,beam,finish};
 }

@@ -4,6 +4,21 @@
 
 A science-fiction exploration game with AI learning missions. Anyone can play from the link without an account or invitation.
 
+## Frame pacing in v118
+
+[Play with the frame meter](https://tom0dots.github.io/yuanxing-protocol/?v=118&fps=1). The optional readout shows the rolling frame rate, the 95th percentile frame interval and the actual WebGL drawing buffer. It samples up to 120 rendered gameplay intervals. Pausing or switching resolution starts a fresh sample. The default link keeps the field interface unchanged.
+
+The engine joins neighboring opaque draws on the animated armor, checks camera and shadow visibility separately, streams adjacent terrain detail levels and skips repeated HUD paints. Shader preparation includes hidden materials and the close-camera armor variant. Standard keeps its original dynamic resolution limits, antialiasing request, shadow settings, view distances, vegetation density and texture assets.
+
+The 30 FPS target remains open on Intel Iris Plus. A foreground browser comparison at 阿满 (1786, 9350) used Standard, a 1280 × 720 viewport and a 998 × 561 drawing buffer. After warmup, three 60-frame samples gave the following results. Frame rates use the total sampled time. Competing system load and startup stalls make these single-machine results variable.
+
+| Release | Gameplay FPS | Mean GPU time | Mean triangles submitted per frame |
+| --- | ---: | ---: | ---: |
+| v117 | 8.3 | 34.5 ms | 608,303 |
+| v118 | 9.7 | 23.8 ms | 416,979 |
+
+To reproduce locally, serve `dist` on localhost, open `/?profile&playtest=firstlook111` on a fresh origin, and choose **自由探索 → 再等一声**. Keep the camera at the camp and compare the same resolution in the console’s `EXO PROFILE` samples. The region shortcuts and GPU query profiler are available only on localhost.
+
 ## The second knock in v117
 
 **继续冒险** resumes your existing route on the v116 map. On a new run, choose **开始冒险** and listen to the two replies from the cockpit. At the broken road, stop at the amber sign. Press **E** or tap **调谐警戒灯**. You can record the first knock and move on, or drag the receiver control past 0.93 seconds. **E** also extends the recording. Confirm to answer the caller. The detour, your entry in **N** and the voices at K–09 follow that decision. Prior saves beyond the crossing keep their progress.

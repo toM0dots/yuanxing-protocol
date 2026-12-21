@@ -26,13 +26,16 @@ const ExoScene=(()=>{
  // Names belong to the place the pilot is approaching, not every object on the horizon.
  function landmarkLabels(g,{unit,c,w,h,sites,found}){
   const prompt=document.getElementById('hud-context');if(prompt&&!prompt.hidden||document.getElementById('exo-survey-console')?.isConnected||typeof ExoFieldStory!=='undefined'&&ExoFieldStory.panelOpen)return;
-  const nav=ExoWorld.navigation?.(unit),destination=nav?.target,ground=ExoWorld.elevation(c.x,c.y),candidates=[];
+  const destination=ExoWorld.navigation?.(unit)?.target,ground=ExoWorld.elevation(c.x,c.y),candidates=[];
+  let origin;
   const add=(point,name,color,height=70)=>{
    const distance=Math.hypot(point.x-unit.x,point.y-unit.y),selected=destination&&Math.hypot(destination.x-point.x,destination.y-point.y)<125;
    if(distance>(selected?1600:500))return;
-   if(ExoWorld.structuresBlocked?.({...unit,z:ExoWorld.elevation(unit.x,unit.y)+100},{...point,z:ExoWorld.elevation(point.x,point.y)+height}))return;
-   const q=project(point.x,point.y,ExoWorld.elevation(point.x,point.y)+height-ground,c,w,h);
+   const z=ExoWorld.elevation(point.x,point.y)+height;
+   const q=project(point.x,point.y,z-ground,c,w,h);
    if(q.d<35||q.x<55||q.x>w-55||q.y<110||q.y>h-115)return;
+   origin??={x:unit.x,y:unit.y,z:ExoWorld.elevation(unit.x,unit.y)+100};
+   if(ExoWorld.structuresBlocked?.(origin,{x:point.x,y:point.y,z}))return;
    candidates.push({name,color,q,distance,selected});
   };
   if(!ExoWorld.cave&&!ExoWorld.interior){
@@ -47,8 +50,11 @@ const ExoScene=(()=>{
    g.save();g.globalAlpha=item.selected?.9:.72;g.fillStyle=item.color;worldLabel(g,item.name,item.q.x,item.q.y);g.restore();shown.push(item);if(shown.length===2)break;
   }
  }
- function draw(g,{w,h,c,unit,valley,images,now,motion,footprints,particles,scan,target,found,reduced,rocks,sites,combat,terrain,fireCourse}){
-  const rendered=typeof Exo3D!=='undefined'&&Exo3D.render({w,h,c,unit,valley,images,now,motion,rocks,sites,combat,terrain,fireCourse,reduced});c.webgl3D=!!rendered;if(rendered){const status=document.getElementById('exo-render-warning');if(status)status.textContent='';clearOverlay(g,w,h);const ground=ExoWorld.elevation(c.x,c.y);for(const e of combat.enemies){if(e.hp<=0||ExoWorld.interior&&ExoWorld.structuresBlocked({x:unit.x,y:unit.y,z:100},{x:e.x,y:e.y,z:75}))continue;const p=project(e.x,e.y,ExoWorld.elevation(e.x,e.y)+(ExoSandbox.profile(e).height||75)+(e.jumpZ||0)-ground,c,w,h);if(p.d<20||p.d>2500)continue;g.fillStyle='#18252c';g.fillRect(p.x-23,p.y,46,4);g.fillStyle='#edaa83';g.fillRect(p.x-23,p.y,46*e.hp/e.max,4);if(e.id===combat.target){const ready=fireCourse?.active||combat.targetInfo?.kind==='fireable',covered=combat.targetInfo?.kind==='blocked';g.strokeStyle=ready?'#adebd8':covered?'#e6a98d':'#d7cc9e';g.setLineDash(ready?[]:[4,4]);g.strokeRect(p.x-30,p.y-8,60,48);g.setLineDash([]);if(!fireCourse?.active){g.font='10px monospace';g.fillStyle='#f4cfab';worldLabel(g,ExoSandbox.name(e),p.x,p.y-9)}}}landmarkLabels(g,{unit,c,w,h,sites,found});if(scan&&now-scan.time<1500){g.strokeStyle='#98e4ec88';g.beginPath();g.ellipse(w/2,h*.58,(now-scan.time)*.2,(now-scan.time)*.05,0,0,7);g.stroke()}return}
+ function draw(g,{w,h,c,unit,valley,resonance,images,now,motion,footprints,particles,scan,target,found,reduced,rocks,sites,combat,terrain,fireCourse}){
+  const rendered=typeof Exo3D!=='undefined'&&Exo3D.render({w,h,c,unit,valley,resonance,images,now,motion,rocks,sites,combat,terrain,fireCourse,reduced});c.webgl3D=!!rendered;if(rendered){const status=document.getElementById('exo-render-warning');if(status?.textContent)status.textContent='';clearOverlay(g,w,h);const ground=ExoWorld.elevation(c.x,c.y);for(const e of combat.enemies){if(e.hp<=0||ExoWorld.interior&&ExoWorld.structuresBlocked({x:unit.x,y:unit.y,z:100},{x:e.x,y:e.y,z:75}))continue;const p=project(e.x,e.y,ExoWorld.elevation(e.x,e.y)+(ExoSandbox.profile(e).height||75)+(e.jumpZ||0)-ground,c,w,h);if(p.d<20||p.d>2500)continue;
+   // Invisible, untargeted health bars must not dirty the transparent overlay.
+   if(e.id!==combat.target&&(p.x < -24||p.x>w+24||p.y < -5||p.y>h+1))continue;
+   g.fillStyle='#18252c';g.fillRect(p.x-23,p.y,46,4);g.fillStyle='#edaa83';g.fillRect(p.x-23,p.y,46*e.hp/e.max,4);if(e.id===combat.target){const ready=fireCourse?.active||combat.targetInfo?.kind==='fireable',covered=combat.targetInfo?.kind==='blocked';g.strokeStyle=ready?'#adebd8':covered?'#e6a98d':'#d7cc9e';g.setLineDash(ready?[]:[4,4]);g.strokeRect(p.x-30,p.y-8,60,48);g.setLineDash([]);if(!fireCourse?.active){g.font='10px monospace';g.fillStyle='#f4cfab';worldLabel(g,ExoSandbox.name(e),p.x,p.y-9)}}}landmarkLabels(g,{unit,c,w,h,sites,found});if(scan&&now-scan.time<1500){g.strokeStyle='#98e4ec88';g.beginPath();g.ellipse(w/2,h*.58,(now-scan.time)*.2,(now-scan.time)*.05,0,0,7);g.stroke()}return}
   const warning=document.getElementById('exo-render-warning');if(warning)warning.textContent='此设备未能启动 WebGL，正在使用兼容画面。建议开启浏览器硬件加速。';
   const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#111e30');sky.addColorStop(.2,'#738b94');sky.addColorStop(.37,'#465861');sky.addColorStop(1,'#1a2831');g.fillStyle=sky;g.fillRect(0,0,w,h);
   // Distant layers use different camera offsets, producing atmospheric parallax.

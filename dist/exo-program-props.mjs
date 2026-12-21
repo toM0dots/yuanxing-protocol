@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {PALETTE as C} from './exo-interior-kit.mjs?v=20261106-sites82';
+import {PALETTE as C} from './exo-interior-kit.mjs?v=20261220-frame118';
 
 // Purpose-built equipment, authored inside a normalized 100-unit footprint.
 // Each component is then fitted to the physical collision envelope supplied by

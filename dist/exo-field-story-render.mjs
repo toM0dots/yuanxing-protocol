@@ -1,4 +1,4 @@
-import {batchRigidModel} from './exo-render-optimization.mjs?v=20261110-armory1';
+import {batchRigidModel} from './exo-render-optimization.mjs?v=20261220-frame118';
 import * as T from './assets/ev01/three.module.mjs';
 // Small, reusable physical actors: a mechanic at the workshop and a working
 // steerable antenna on the summit. No new textures or real-time lights.

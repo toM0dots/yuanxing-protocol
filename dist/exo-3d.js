@@ -92,7 +92,7 @@ const Exo3D=(()=>{
    if(typeof ExoCanyonV2!=='undefined'&&ExoCanyonV2.inZone(p.x,p.y)){const q=ExoCanyonV2.local(p.x,p.y);if(ExoCanyonV2.clearance(q.x,q.y)<3)continue}
    const z=ExoWorld.elevation(p.x,p.y);box(a,p.x,p.y,z+18,10,10,36,[.19,.28,.28]);box(a,p.x,p.y,z+39,13,13,8,[.4,.95,.83]);
   }
-  const result=new Float32Array(a);result.roadCoverage=new Float32Array(a.length/9);for(let i=0;i<a.length;i+=9){const v=vertices.get(a[i]+','+a[i+1]);result.roadCoverage[i/9]=v&&Math.abs(a[i+2]-v.p[2])<.001?v.road:0;}meshes.set(key,result);return result;
+  const result=new Float32Array(a);result.terrainLOD=lod;result.roadCoverage=new Float32Array(a.length/9);for(let i=0;i<a.length;i+=9){const v=vertices.get(a[i]+','+a[i+1]);result.roadCoverage[i/9]=v&&Math.abs(a[i+2]-v.p[2])<.001?v.road:0;}meshes.set(key,result);return result;
  }
  function releaseMeshes(keep){for(const key of meshes.keys())if(!keep.has(key.replace(':no-beacons','')))meshes.delete(key)}
  function mech(out,u,t,motion){

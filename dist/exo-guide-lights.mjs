@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261107-performance89';
+import {createFieldLampBatch} from './exo-field-lamps.mjs?v=20261220-frame118';
 
 // Fixed maintenance hardware follows the same beacon coordinates as navigation.
 // Legacy WebGL retains its low-detail markers; the premium terrain omits them.

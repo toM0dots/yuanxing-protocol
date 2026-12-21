@@ -1,5 +1,5 @@
 import * as T from './assets/ev01/three.module.mjs';
-import {batchRigidModel} from './exo-render-optimization.mjs?v=20261110-armory1';
+import {batchRigidModel} from './exo-render-optimization.mjs?v=20261220-frame118';
 
 const PI=Math.PI,TAU=PI*2;
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));

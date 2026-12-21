@@ -20,12 +20,25 @@ export function createHardwareShadows(light){
  depth.compareFunction=T.LessEqualCompare;depth.minFilter=depth.magFilter=T.LinearFilter;
  const target=new T.WebGLRenderTarget(size.x,size.y,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:depth});
  light.shadow.map=target;const patched=new WeakSet();
- function prepare(scene){scene.traverseVisible(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
-  if(!m?.isMeshStandardMaterial||patched.has(m))continue;patched.add(m);
+ function patch(m){
+  if(!m?.isMeshStandardMaterial||patched.has(m))return;patched.add(m);
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey();
   m.onBeforeCompile=(s,r)=>{compile.call(m,s,r);s.uniforms.exoSunDepth={value:depth};s.fragmentShader=hardwareShadow+'\n'+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )','exoDirectionalShadow( directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] )'));
   };m.customProgramCacheKey=()=>key+'|hardware-pcf-v59';m.needsUpdate=true;
- }});}
+ }
+ // Patch the colour material before the prepass temporarily swaps it. Share
+ // a single walk and avoid constructing an array for every single-material mesh.
+ function prepare(scene,visit,includeHidden=false){
+  // WebGLRenderer.compile traverses hidden descendants as well.
+  scene[includeHidden?'traverse':'traverseVisible'](o=>{
+   if(o.isMesh){
+    const m=o.material;
+    if(Array.isArray(m)){for(const material of m)patch(material);}
+    else patch(m);
+   }
+   visit?.(o);
+  });
+ }
  return {prepare,dispose(){target.dispose();depth.dispose();}};
 }
