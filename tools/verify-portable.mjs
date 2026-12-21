@@ -39,6 +39,8 @@ for(const m of modules.values())if(m.status==='unlinked')await m.link(link);
 const loader=get('exo-asset-loader.mjs');
 await loader.evaluate();
 assert(classic.has('expedition.js')&&classic.has('exo-field-chart.js'));
+assert(classic.has('exo-crossing.js')&&classic.has('exo-rescue-thread.js'));
+assert(get('exo-resonance.mjs'));
 assert(styles.length>10&&styles.every(s=>!s.includes('@@FILE:')&&!/url\(['"]?assets\//.test(s)));
 assert(!/<(?:script|link)[^>]+(?:src|href)="[^"]+"/.test(html));
 for(const [key,entry] of Object.entries(packedAssets)){
@@ -70,6 +72,16 @@ h.run('closeModal();Exo.intro()');
 assert.match(h.nodes.get('app').innerHTML,/继续冒险/);
 assert.equal(h.frames.size,0);
 
+// A pre-upgrade pilot approaches the roadblock from the west.
+const previous={version:1,started:true,done:['crash'],scanned:[],routeIndex:0,checkpoint:{x:3642,y:7388,angle:1.16}};
+const pilot=harness(new Map([['exo-campaign-v1',JSON.stringify(previous)]]),{classic,EchoPack:context.EchoPack});
+pilot.run('Exo.resume()');pilot.settle(4);
+for(let i=0;i<3;i++)pilot.events.keydown({key:'e',preventDefault(){}});
+assert.equal(pilot.qa.campaign.state.beacon,'reply');
+assert.equal(pilot.qa.campaign.state.routeIndex,1);
+pilot.run('Exo.storyLog()');assert.match(pilot.nodes.get('modal').innerHTML,/周师傅/);
+pilot.run('closeModal();Exo.intro()');
+console.log('PASS: packed receiver, returning pilot, delayed reply and journal.');
 // Open the detour from a real packed campaign. Verify the shipped assets
 // and the same W/E controls a player uses for each leg of the story.
 for(const name of ['echo9-dusk','peregrine','valley-crew','side-pocket'])assert(assets.has('assets/ui/'+name+'.webp'));

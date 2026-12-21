@@ -30,7 +30,16 @@ const approach=run('ExoTrainingGround.campaign.approach||[]');
 const guided=run('ExoWorld.navigation(Exo.__qa.unit).route.points');
 for(const p of approach.slice(1))assert(guided.some(q=>q.x===p.x&&q.y===p.y),'EP02 guidance follows the authored crash approach');
 const route=run('[...(ExoTrainingGround.campaign.approach||[]),ExoTrainingGround.campaign.caution,...ExoTrainingGround.campaign.bypass,ExoTrainingGround.campaign.exit]');
-let steps=0;for(const p of route)steps+=h.driveTo(p);
+let steps=0;
+for(const p of route){
+  steps+=h.driveTo(p);
+  if(qa.campaign.objective().action==='listen'){
+    assert.equal(qa.campaign.state.routeIndex,0,'driving to the lamp does not acknowledge it');
+    run('Exo.scan();Exo.beaconTune(1200);Exo.beaconSend()');
+    assert.equal(qa.campaign.state.beacon,'reply');
+    assert.equal(qa.campaign.state.routeIndex,1);
+  }
+}
 assert.equal(qa.campaign.objective().id,'lamps');
 assert.equal(qa.campaign.state.routeIndex,4);
 assert.equal(run('ExoWorld.cave'),null);

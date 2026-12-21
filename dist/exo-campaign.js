@@ -57,8 +57,8 @@ const ExoCampaign = (() => {
   function create({storage,points={},fireAPI}={}) {
     if(storage===undefined)try{storage=globalThis.localStorage;}catch{}
     if(fireAPI===undefined&&typeof ExoFireControl!=='undefined')fireAPI=ExoFireControl;
-    let places={...defaultPoints,...points}, done=[], routeIndex=0, scanned=[], started=false, stabilizer=false;
-    let storageOK=!!storage, revision=0, lastUnit=null, lastInsideRefuge=false, refugeReached=false, lastMessage='', lastDrawn='', savedCheckpoint=null, evidence={samples:0,test:0,bands:0,kills:0};
+    let places={...defaultPoints,...points}, done=[], routeIndex=0, scanned=[], started=false, stabilizer=false, beacon='';
+    let storageOK=!!storage, revision=0, lastUnit=null, lastInsideRefuge=false, refugeReached=false, lastMessage='', lastDrawn='', savedCheckpoint=null, evidence=telemetry(null);
     const validCheckpoint=p=>finitePoint(p)&&p.x>=0&&p.x<=20000&&p.y>=0&&p.y<=13330&&Number.isFinite(p.angle);
     try {
       const saved=JSON.parse(storage?.getItem(KEY)||'null');
@@ -67,6 +67,7 @@ const ExoCampaign = (() => {
         for(const id of beats){if(!ids.includes(id))break;done.push(id);}
         started=saved.started===true||done.length>0;
         routeIndex=Number.isInteger(saved.routeIndex)&&saved.routeIndex>=0?saved.routeIndex:0;
+        if((done.includes('route')||done.includes('crash')&&routeIndex>0)&&['reply','single'].includes(saved.beacon))beacon=saved.beacon;
         scanned=lampIds.filter(id=>Array.isArray(saved.scanned)&&saved.scanned.includes(id));
         refugeReached=saved.refugeReached===true&&done.length>=5;
         stabilizer=done.includes('stabilizer');
@@ -74,28 +75,48 @@ const ExoCampaign = (() => {
       }
     } catch {storageOK=false;}
     const current = () => beats[done.length]||null;
+    if(current()==='route'&&places.route.length)routeIndex=Math.min(routeIndex,places.route.length-1);
     const grounded = () => finitePoint(lastUnit)&&!lastUnit.flight;
     const at = p => grounded()&&finitePoint(p)&&distance(lastUnit,p)<=(p.radius||110);
     const atRefuge = () => lastInsideRefuge||at(places.refuge);
-    function save(){try{storage?.setItem(KEY,JSON.stringify({version:1,started,done,routeIndex,scanned,refugeReached,checkpoint:savedCheckpoint}));storageOK=!!storage;}catch{storageOK=false;}}
+    function save(){try{storage?.setItem(KEY,JSON.stringify({version:1,started,done,routeIndex,beacon,scanned,refugeReached,checkpoint:savedCheckpoint}));storageOK=!!storage;}catch{storageOK=false;}}
     function change(){revision++;save();}
     function advance(id){if(current()!==id)return false;done.push(id);lastMessage=episodes[done.length-1].title+' · 已记录';change();return true;}
     function start(){if(started)return false;started=true;change();return true;}
     function checkpoint(point){if(!started||!validCheckpoint(point)||point.flight)return false;savedCheckpoint={x:point.x,y:point.y,angle:Math.atan2(Math.sin(point.angle),Math.cos(point.angle))};save();return true;}
     function configure(config={}){places={...places,...(config.points||config)};if(current()==='route')routeIndex=Math.min(routeIndex,Math.max(0,places.route.length-1));revision++;return objective();}
     function telemetry(fire){
-      if(!fire)return {model:false,defense:false,samples:0,test:0,bands:0,kills:0};
+      if(!fire)return {model:false,defense:false,samples:0,test:0,bands:0,kills:0,progress:null};
       const logs=Array.isArray(fire.logs)?fire.logs:[], train=logs.filter(p=>p.role==='train');
+      if(fireAPI?.progress&&Array.isArray(fire.logs)){
+        const progress=fireAPI.progress(fire),counts=Object.values(progress.tests||{});
+        return {model:!!progress.model,defense:progress.cleared,progress,samples:train.length,
+          test:counts.reduce((sum,n)=>sum+n,0),bands:counts.filter(n=>n>0).length,kills:fire.completed?3:fire.battle?.mainKills||0};
+      }
       const installed=fire.installed, ids=new Set(installed?.ids||[]);
-      const usable=logs.filter(p=>p.role==='test'&&p.assisted&&!ids.has(p.id)&&Number.isFinite(p.residual)&&Math.abs(p.residual)<2);
-      const bands=new Set(usable.map(p=>p.distance<80?'close':p.distance<=220?'near':p.distance<=450?'mid':p.distance<=750?'far':'outside').filter(b=>['near','mid','far'].includes(b)));
+      const usable=logs.filter(p=>p.role==='test'&&p.assisted&&!ids.has(p.id)&&Number.isFinite(p.residual)&&Math.abs(p.residual)<2&&Number.isFinite(p.distance)&&p.distance>=80&&p.distance<=750);
+      const bands=new Set(usable.map(p=>p.distance<=220?'near':p.distance<=450?'mid':'far'));
       const finiteModel=installed&&['w','windW','leadW','heightW','b'].every(k=>Number.isFinite(installed[k]));
       const fitted=finiteModel&&ids.size>=8&&train.filter(p=>ids.has(p.id)).length>=8;
       // Use the lesson's own coverage and loss checks when present, so campaign
       // evidence follows the installed model rather than uninstalled slider edits.
       const model=!!(fitted&&(!fireAPI||(fireAPI.coverage(fire).ready&&fireAPI.loss(fire,installed)<1)));
       const defense=!!(model&&fire.completed&&usable.length>=3&&bands.size===3);
-      return {model,defense,samples:train.length,test:usable.length,bands:bands.size,kills:fire.battle?.mainKills||0};
+      return {model,defense,samples:train.length,test:usable.length,bands:bands.size,kills:fire.completed?3:fire.battle?.mainKills||0,progress:null};
+    }
+    function passCheckpoint(){
+      routeIndex++;
+      if(routeIndex===places.route.length)advance('route');
+      else change();
+      return true;
+    }
+    // The warning light is a deliberate interaction. Swept ground checks still
+    // count on the bypass, so a boost between polls cannot miss a turn.
+    function needsSignal(){return current()==='route'&&routeIndex===0&&places.route[0]?.listen;}
+    function handle(event,choice){
+      if(event!=='listen'||!['reply','single'].includes(choice)||!needsSignal()||!at(places.route[0]))return false;
+      beacon=choice;
+      return passCheckpoint();
     }
     function observe({unit,fireCourse,earned=[],enabled=true,interior=null,cave=null,insideRefuge=false,battle=null}={}) {
       if(!enabled||battle?.down){lastUnit=null;lastInsideRefuge=false;return false;}
@@ -106,20 +127,24 @@ const ExoCampaign = (() => {
       evidence=telemetry(fireCourse);
       if(!started)return false;
       const before=revision, id=current();
-      if(id==='route'&&grounded()&&places.route.length) {
+      if(id==='route'&&grounded()&&places.route.length&&!needsSignal()) {
         routeIndex=Math.min(routeIndex,places.route.length-1);
         const target=places.route[routeIndex];
         const crossed=target&&grounded()&&previousUnit&&!previousUnit.flight&&distance(previousUnit,lastUnit)<=320&&(()=>{
           const dx=lastUnit.x-previousUnit.x,dy=lastUnit.y-previousUnit.y,t=Math.max(0,Math.min(1,((target.x-previousUnit.x)*dx+(target.y-previousUnit.y)*dy)/(dx*dx+dy*dy||1)));
           return Math.hypot(target.x-previousUnit.x-dx*t,target.y-previousUnit.y-dy*t)<=(target.radius||110);
         })();
-        if(target&&(at(target)||crossed)){routeIndex++;change();if(routeIndex===places.route.length)advance('route');}
-      } else if(id==='lamps') {
+        if(target&&(at(target)||crossed))passCheckpoint();
+      }
+      // Any one message establishes the route. Later finds are optional and
+      // should still appear in the journal. Never undo scans on a partial poll.
+      if(current()==='lamps'||done.includes('lamps')) {
         const has=value=>earned instanceof Set?earned.has(value):Array.isArray(earned)&&earned.includes(value);
-        const found=lampIds.filter(has);
+        const found=lampIds.filter(value=>scanned.includes(value)||has(value));
         if(found.length!==scanned.length){scanned=found;change();}
-        if(scanned.length>=1)advance('lamps');
-      } else if(id==='refuge'&&atRefuge()) {
+        if(current()==='lamps'&&scanned.length>=1)advance('lamps');
+      }
+      if(id==='refuge'&&atRefuge()) {
         if(!refugeReached){refugeReached=true;change();}
       } else if(id==='model'&&evidence.model)advance('model');
       else if(id==='defense'&&evidence.defense)advance('defense');
@@ -139,12 +164,22 @@ const ExoCampaign = (() => {
       let point=null,action='navigate',label='标记下一步位置',instruction='',event=null;
       if(id==='crash'){action='acknowledge';event='crash-read';label='接管 EV–04';instruction='恢复备用电源，打开卡住的舱盖。通讯里似乎还有人。';}
       if(id==='route'){point=places.route[routeIndex]||places.spawn;instruction=(places.route[routeIndex]?.instruction||(['先到警戒灯旁看看断路。旧地图不一定可靠，要亲眼确认哪里能走。','沿青色灯带从安全的一侧绕过去。留在地面驾驶，逐段查看路况。'][Math.min(routeIndex,1)]));}
-      if(id==='lamps'){const next=lampIds.findIndex(v=>!scanned.includes(v));point=places.lamps[next];instruction='灯箱旁有撤离时留下的东西。靠近按 E 看看谁走过这里。支路上的遗物可以稍后再找。';}
+      if(id==='route'&&routeIndex===1&&beacon)instruction=(beacon==='reply'?'周师傅的第二声敲击从东侧传来。':'录音停在第一声。')+'沿着东侧青灯绕开断口。';
+      if(id==='route'&&needsSignal()){
+        if(at(point)){action='listen';label='调谐警戒灯';}
+        else label='沿青灯找警戒灯';
+        instruction='旧图还说这条路能走。停在断口前的橙灯旁，按 E 调谐，听听谁还在值守。';
+      }
+      if(id==='lamps'){const next=lampIds.findIndex(v=>!scanned.includes(v));point=places.lamps[next];label='沿青灯找留言';instruction='有人在撤离后回来换过电池。到任一座灯箱旁按 E 读一份留言，找出他们去了哪里。其余两份可以稍后再找。';}
       if(id==='mother'){action='acknowledge';event='mother-memory';label='停下查看合影';point=places.mother||null;if(point&&!at(point)){action='navigate';label='沿步道寻找休息点';}instruction=point&&!at(point)?'震动把侧袋里的照片抖了出来。前面有个休息点，去那儿把它捡起来。':'照片背面沾了点水。擦干净，还能看见角落里写的年份。';}
       if(id==='captain'){action='acknowledge';event='captain-memory';label='接通路边通话器';point=places.captain||null;if(point&&!at(point)){action='navigate';label='走到撤离通话点';}instruction=point&&!at(point)?'七个频道里有一个亮了。沿步道找找，信号来自一台倒在路边的通话器。':'指示灯在闪。通话器里夹着一小段舰队信号，接进驾驶舱听听。';}
       if(id==='refuge'){point=places.refuge;instruction='沿撤离步道绕到高灯下，从机库南面接驳口找到老林。';if(refugeReached&&atRefuge()){action='acknowledge';event='refuge-briefed';label='和老林交谈';instruction='机库门边，有人用扳手指了指瞄准架。把引擎留着，让他听听。';}}
-      if(id==='model'){point=places.range;action='fire';label='沿维护路去试射';instruction='接驳口外还有人等着进门。去东南侧的接驳坪，记录至少 8 次射击，包含近、中、远距离和移动目标。回来训练模型，再安装瞄准辅助。已有记录 '+evidence.samples+' 发。';}
-      if(id==='defense'){point=places.range;action='fire';label='继续保卫维修站';instruction='给门外的人清出一条路。开启瞄准辅助，击败三台主要敌人。近、中、远距离各需一发偏差小于 2° 的新射击，用来独立测试。已完成距离 '+evidence.bands+'/3。';}
+      if(id==='model'||id==='defense'){
+        point=places.range;action='fire';
+        label=at(point)?'打开接驳坪终端':id==='model'?'沿维护路去试射':'返回接驳坪';
+        instruction=id==='model'?'接驳口外还有人等着进门。到东侧接驳坪，换位置试射至少 8 发。打偏的也能用。记录齐了，打开瞄准设置校准并安装辅助。':'让门外的人安全进站。击败三头重装猎脊兽，再核对近、中、远三段的新射击。每段要有一发开着辅助、偏差小于 2° 的记录。';
+      }
+      if(id==='defense'&&evidence.kills===3)instruction='通道已经安全，防卫结果会保留。到东侧接驳坪，打开辅助补齐缺少的距离。每段需要一发偏差小于 2° 的新记录。';
       if(id==='stabilizer'){point=places.refuge;instruction='返回 K–09 维修间，安装老林修复的稳定架。安装后，能量恢复速度提高 10%。';if(atRefuge()){action='acknowledge';event='stabilizer-installed';label='安装稳定架 · 恢复动力';}}
       if(!id&&typeof ExoSystems!=='undefined'&&ExoSystems.objective())return {...ExoSystems.objective(),index:9,episode:9,done:done.length,total:beats.length,actComplete:true};
       if(!id&&typeof ExoFieldStory!=='undefined')return {...ExoFieldStory.objective(),index:9,episode:9,done:done.length,total:beats.length,actComplete:true};
@@ -152,27 +187,74 @@ const ExoCampaign = (() => {
       return {id:id||'complete',index,episode:episode.episode,title:id?episode.title:'第一幕完成 · 灯仍亮着',instruction,action,label,event,point:point?{...point}:null,...(point?{x:point.x,y:point.y,radius:point.radius||110}:{}),finished:!id,done:done.length,total:beats.length};
     }
     function button(o){
+      if(o.action==='listen')return '<button class="primary campaign-primary" onclick="window.listenAtBeacon()">调谐警戒灯 →</button>';
       return o.action==='acknowledge'?'<button class="primary campaign-primary" onclick="Exo.storyMoment()">'+escape(o.label)+' <span aria-hidden="true">→</span></button>':'<button class="primary campaign-primary" onclick="Exo.trackCampaign()">'+escape(o.label)+' <span aria-hidden="true">→</span></button>';
     }
+    // Keep one objective under the map. ExoHUD owns road distance, which may
+    // be longer than the straight line to the objective on a switchback.
+    function step(o){
+      const name=typeof ExoGuidance!=='undefined'?ExoGuidance.name(o):o.point?.name||o.title;
+      let title=o.point?'前往 '+name:o.title,detail='';
+      if(o.action==='acknowledge'||o.action==='listen')title=o.label;
+      if(o.id==='route'){
+        const tips=[needsSignal()?'靠近橙灯，调谐信号':'查看断口','从东侧绕过断口','沿青灯通过侧道','并回林道'];
+        detail=routeIndex+'/'+places.route.length+' 已查明 · '+(o.action==='listen'?'按 E 接收信号':tips[routeIndex]||'沿青灯行驶');
+      }
+      if(o.id==='lamps'){
+        title='调查 '+name;
+        detail='断路已绕过 · 读一份灯下留言';
+      }
+      if(o.id==='mother')detail='留言 '+scanned.length+'/3 · 其余可稍后找';
+      if(o.id==='captain')detail='合影已收好 · 接听舰队呼叫';
+      if(o.id==='refuge')detail='在机库南门和老林会合';
+      if(o.action==='fire'){
+        const p=evidence.progress;
+        title=at(o.point)?'接入接驳坪终端':o.id==='model'?'去东侧接驳坪试射':evidence.kills===3?'去接驳坪补测':'守住东侧接驳坪';
+        detail=p?(p.ready?p.hint:p.summary):'试射 '+evidence.samples+' 发 · 近、中、远各两发';
+      }
+      if(o.id==='stabilizer')detail='接驳口安全 · 能量恢复将加快 10%';
+      if(o.action==='acknowledge'&&o.id!=='crash')detail='已到达 · 按 E 或点按互动';
+      if(lastUnit?.flight&&o.point&&!o.actComplete)detail='先在开阔处着陆，再靠近目标';
+      return {title,detail};
+    }
+    // Recalling a completed encounter should describe what this pilot did.
+    function recap(id){
+      switch(id){
+        case 'crash':return '我敲了两下。岩壁后面也响了两下，后一下慢了半拍。';
+        case 'route':return beacon==='reply'?'把短波多留了零点几秒，我听见了周师傅。他给我指了东边的路，我们约在门口见。':
+          beacon==='single'?'只收到一声。我把录音带上，从东边绕过断口。地图还把那道裂缝标成了公路。':'旧图上那条路已经塌了。我沿青灯从东边绕了过去。';
+        case 'lamps':return '撤离的车已经开走了，还有人折回来给路灯换电池。我把灯下的留言收好了。';
+        case 'mother':return '三年。妈拉钩的时候说的是三个地球年。照片背后的日历，跟了我十五年。';
+        case 'captain':return '沈砚留话，让我把人带到有光的地方。录像定格在他抬手的那一刻。我也抬起了手。';
+        case 'refuge':return '老林听出左臂在抖。门外还有人，连试射用的地方都是他临时腾出来的。';
+        case 'model':return '我用打偏的那几枪校准了瞄准架。接下来得换几发机甲没见过的，才知道它学会没有。';
+        case 'defense':return '近、中、远三段都验过了。门要关上时，我们又等了一下。'+(beacon==='reply'?'周师傅进来了。我们真在门口见到了。':'第二声敲门响了。门外还有人。');
+        case 'stabilizer':return '老林用最后一只轴承修好了我的左臂。机甲的能量恢复快了 10%。';
+      }
+    }
     function panel(){
-      const o=objective();
-      return '<div class="campaign-panel"><section class="campaign-hero"><div class="campaign-kicker">随行笔记 / 回声之下</div><h2>'+escape(o.title)+'</h2><p>'+escape(o.instruction)+'</p>'+button(o)+'</section><p class="campaign-pencil">灯还亮着，就有人走过这里。</p>'+(done.length?'<details class="campaign-recap"><summary>翻看已经走过的路</summary>'+episodes.slice(0,done.length).map(e=>'<article><h3>'+escape(e.title)+'</h3><p>'+escape(e.description)+'</p></article>').join('')+'</details>':'')+'<p class="campaign-save">'+(storageOK?'旅途会自动保存。遗物和旧照片留在随身日记里，可以有空时再翻。':'当前浏览器无法保存进度。关闭页面前请留意。')+'</p></div>';
+      const o=objective(),{detail}=step(o);
+      const mark=o.actComplete?(o.id==='depot'?'东侧补给':'南线通讯'):'第一幕 · '+String(o.episode).padStart(2,'0')+' / 09';
+      const next=o.action==='fire'&&detail!==evidence.progress?.hint?evidence.progress?.hint:'';
+      return '<div class="campaign-panel"><section class="campaign-hero"><div class="campaign-kicker">随行笔记 / 回声之下　'+mark+'</div><h2>'+escape(o.title)+'</h2><p>'+escape(o.instruction)+'</p>'+
+        (detail?'<div class="mission-step">'+escape(detail)+(next?'　'+escape(next):'')+'</div>':'')+button(o)+'</section>'+
+        '<p class="campaign-pencil">灯还亮着，就有人走过这里。</p>'+(done.length?'<details class="campaign-recap"><summary>翻看已经走过的路</summary>'+episodes.slice(0,done.length).map((e,i)=>'<article><h3>'+escape(e.title)+'</h3><p>'+escape(recap(done[i])||e.description)+'</p></article>').join('')+'</details>':'')+'<p class="campaign-save">'+(storageOK?'旅途会自动保存。遗物和旧照片留在随身日记里，可以有空时再翻。':'当前浏览器无法保存进度。关闭页面前请留意。')+'</p></div>';
     }
-    function hud(){return '<button class="campaign-hud" id="campaign-hud" onclick="Exo.campaign()" aria-label="打开当前剧情目标"><strong id="campaign-hud-title"></strong><span id="campaign-hud-distance"></span><span id="campaign-hud-episode" hidden></span><small id="campaign-hud-detail" hidden></small></button>';}
+    function hud(){return '<button class="campaign-hud" id="campaign-hud" onclick="Exo.campaign()" aria-label="打开当前剧情目标"><strong id="campaign-hud-title"></strong><span id="campaign-hud-distance"></span><small id="campaign-hud-detail" aria-live="polite" hidden></small></button>';}
     function updateHUD(root=typeof document!=='undefined'?document:null){
-      if(!root)return;const o=objective(),d=finitePoint(lastUnit)&&o.point?Math.round(distance(lastUnit,o.point)/18)+' m · ':'';
-      const key=[revision,o.id,o.action,evidence.samples,evidence.test,evidence.bands,d].join(':');
-      const title=root.getElementById('campaign-hud-title');if(!title)return;
-      if(key===lastDrawn&&title.textContent)return;lastDrawn=key;
-      const tag=root.getElementById('campaign-hud-episode'),detail=root.getElementById('campaign-hud-detail');
-      if(tag)tag.textContent=o.actComplete?'南线 / 短波通讯':'回声之下';
-      const prompts={crash:'按 E 接管机甲。沿青灯寻找一条能走的路。'};
-      const pointName=typeof ExoGuidance!=='undefined'?ExoGuidance.name(o):o.title;
-      const instruction=prompts[o.id]||(o.action==='acknowledge'?'已到达 · 按 E '+o.label:o.id==='lamps'?'前往'+pointName+' · 靠近按 E 查看遗物。':['mother','captain','refuge','stabilizer'].includes(o.id)?'前往'+pointName+' · 青灯和路面折线会指路。':o.instruction);
-
-      title.textContent=o.action==='acknowledge'?o.label:o.point?'前往 '+pointName:o.title;if(detail)detail.textContent=instruction;root.getElementById('campaign-hud')?.setAttribute('title',instruction);
+      if(!root)return;
+      const title=root.getElementById('campaign-hud-title');
+      if(!title)return;
+      const o=objective(),signal=step(o),key=[o.id,signal.title,signal.detail,o.instruction].join('|');
+      if(key===lastDrawn&&title.textContent)return;
+      lastDrawn=key;
+      const button=root.getElementById('campaign-hud'),detail=root.getElementById('campaign-hud-detail');
+      title.textContent=signal.title;
+      if(detail){detail.textContent=signal.detail;detail.hidden=!signal.detail;}
+      button?.setAttribute('title',o.instruction);
+      button?.setAttribute('aria-label',['打开随行笔记',signal.title,signal.detail].filter(Boolean).join('，'));
     }
-    return {start,checkpoint,configure,observe,award,objective,panel,hud,updateHUD,telemetry,bonuses:()=>({stabilizer:stabilizer?1.1:1}),get state(){return {version:1,started,done:[...done],routeIndex,scanned:[...scanned],refugeReached,stabilizer,storageOK,revision,lastMessage,checkpoint:savedCheckpoint?{...savedCheckpoint}:null,finished:done.length===beats.length};}};
+    return {start,checkpoint,configure,observe,award,handle,objective,panel,hud,updateHUD,telemetry,bonuses:()=>({stabilizer:stabilizer?1.1:1}),get state(){return {version:1,started,done:[...done],routeIndex,beacon,scanned:[...scanned],refugeReached,stabilizer,storageOK,revision,lastMessage,checkpoint:savedCheckpoint?{...savedCheckpoint}:null,finished:done.length===beats.length};}};
   }
   return {KEY,episodes,beats,lampIds,create};
 })();

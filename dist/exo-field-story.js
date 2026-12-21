@@ -7,24 +7,24 @@ const ExoFieldStory=(()=>{
  const scenes={
   power:[['AEGIS','备用电源接通。主频道无应答。'],['短波杂音','……咚。咚。']],
   escaped:[['AEGIS','左边检修包里有电池。拿上，沿青灯走。']],
-  washout:[['AEGIS','停车。前方路面塌陷。'],['陆寻','地图上还好好的……往东绕，跟着灯走。']],
+  washout:[['AEGIS','前方塌陷。停在警戒灯旁。']],
   mother:[
-   ['陆寻','七岁那年，我踩着爸的工具箱看海。冰棍化了一手。'],
-   ['林遥 · 回忆','小寻，拉钩。三个地球年，妈妈就回来。'],
-   ['陆寻','我在日历背面圈了个“以后”。妈，十五年了。']
+   ['陆寻','七岁那年，我踩着爸的工具箱看海，冰棍化了一手。'],
+   ['林遥 · 回忆','手这么黏还拉钩？好，三个地球年，妈妈就回来。'],
+   ['陆寻','日历只印到年底。妈，这页我留了十五年。']
   ],
   captain:[
    ['沈砚 · 舰队录音','如果下面还有人，把他们带回有光的地方。'],
-   ['陆寻','他从外面锁上舱盖。我以为他还有话要说。'],
-   ['陆寻','又倒回去了。玻璃那头，他一直举着手。']
+   ['陆寻','他在外头锁了舱。我只顾着砸门。'],
+   ['陆寻','玻璃那头，他还举着手。这回我也抬起了手。']
   ],
-  refuge:[['老林','别熄火，让我听听……你这瞄准架，跑起来准往一边偏。'],['老林','接驳口还有人过不来。去东边试几枪，远的近的都给我留个数。']],
-  model:[['陆寻','修正装好了。拿刚才那几枪再验一遍？'],['老林','那几枪它都学过了。换个距离，再打几枪。这回只记成绩，别拿去教它。']],
-  defense:[['老林','路清了！开门……慢点儿，一个一个过。'],['陆寻','老林，你那边好吵。'],['老林','听见了吧？都是刚才堵在门外的人。']],
-  stabilizer:[['老林','别动，还差半圈……好了。再抬一下左臂试试。'],['AEGIS','稳定架已接入。能量恢复速度提高 10%。']],
-  south:[['老林 · 短波','过旧桥，上断帆山。把天线转回 K–09，南线的人才能听见咱们。']],
+  refuge:[['老林','先别熄火。听见没？左臂一抖，瞄准架就偏。'],['老林','接驳口外还有人。去东南边试射，远的近的、会动的，都记下来。']],
+  model:[['陆寻','AEGIS 听岔了那两下。瞄准辅助怎么验？'],['老林','学过的那几枪不算。开着辅助，近中远各打一发新的，别拿去训练。']],
+  defense:[['老林','快进来！……人齐了吧？'],['陆寻','门别关。我听见有人敲了一下。'],['老林','……第二下！来，扶着我。门开着呢。']],
+  stabilizer:[['老林','手头最后一只轴承给你了。抬抬左臂试试。'],['AEGIS','稳定架已接入。能量恢复速度提高 10%。']],
+  south:[['老林 · 短波','南线的人找不到桥。过旧桥，上断帆山，把天线转回 K–09。']],
   arrival:[['AEGIS','天线偏离 K–09。先接通电源，再转到接收灯最亮的位置。']],
-  linked:[['K–09 · 老林','陆寻？……哎，这回听清了。'],['老林','我去给南线的人指路。你回来时，敲两下门就行。']]
+  linked:[['陆寻','老林，听得见吗？给南线的人留盏灯吧。'],['K–09 · 老林','听见了，陆寻。灯亮着呢。你回来也敲两下。']]
  };
  function scene(id){return Object.hasOwn(scenes,id)?scenes[id].map(row=>[...row]):[];}
  const important=new Set(['mother','captain','refuge','model','defense','stabilizer','linked']);
@@ -97,35 +97,45 @@ const ExoFieldStory=(()=>{
  function cue(speaker,text,options={}){
   const row=line(speaker,text);if(!row)return false;
   const {source='field',replace=false,essential=source==='field'&&!replace&&(speaker==='陆寻'||speaker==='老林')}=options;
+  // Optional field callbacks share the campaign's heard list. A repeated
+  // trigger must not clear the active exchange or consume a failed enqueue.
+  const once=typeof options.once==='string'?'cue:'+options.once.trim():'';
+  if(once&&(once==='cue:'||once.length>=80||state.heard.includes(once)))return false;
   if(replace){
    // Holding the same interaction must not restart an identical line.
    if(same(caption,row)&&(!options.source||source===caption.source))return false;
    clear(options.source);
   }
   const added=enqueue({...row,source,scene:options.scene||null,essential});
-  if(added&&essential)save();
+  if(added&&once)state.heard.push(once);
+  if(added&&(essential||once))save();
   return added;
  }
  function hide(){
   lastTime=null;shown=null;
   if(root&&!root.hidden){root.hidden=true;root.classList.remove('is-fading');}
  }
- function clear(source,keepEssential=false){
-  const removes=row=>(!source||row.source===source)&&(!keepEssential||!row.essential);
-  let dirty=false;
+ function removeLines(removes,archive=false){
+  let dirty=false,removed=false;
   queue=queue.filter(row=>{
    if(!removes(row))return true;
-   if(row.essential&&!row.logged){append(row);dirty=true;}
+   removed=true;
+   if((archive||row.essential)&&!row.logged){append(row);dirty=true;}
    return false;
   });
-  if(caption&&removes(caption)){caption=null;hide();}
+  if(caption&&removes(caption)){caption=null;hide();removed=true;}
   if(dirty)save();
+  return removed;
  }
- function retireHint(scene){
-  const stale=row=>row?.source==='campaign'&&row.scene===scene;
-  queue=queue.filter(row=>!stale(row));
-  if(stale(caption)){caption=null;hide();}
+ function clear(source,keepEssential=false){
+  removeLines(row=>(!source||row.source===source)&&(!keepEssential||!row.essential));
  }
+ // Combat can delay the training dialogue until its objective is complete.
+ // Archive its remaining lines without interrupting a deliberate journal replay.
+ function archiveScene(id){
+  return Object.hasOwn(scenes,id)&&removeLines(row=>row.source==='campaign'&&row.scene===id,true);
+ }
+ const retireHint=id=>removeLines(row=>row.source==='campaign'&&row.scene===id);
  function replay(index){
   if(!Number.isInteger(index)||index<0||index>=transcript.length)return false;
   const row=transcript[index];
@@ -205,7 +215,7 @@ const ExoFieldStory=(()=>{
  function power(battery=false){temporaryPower=!battery;if(!batteryReader){state.relayPower=true;if(battery)state.relayBattery=true;save();}drawRelay();}
  function transmit(){if(!relayPowered()||signal()<.97||state.relayComplete)return false;state.relayComplete=true;retireHint('south');retireHint('arrival');say('linked');drawRelay();return true;}
  function closeRelay(){relayPanel?.remove();relayPanel=null;temporaryPower=false;if(!batteryReader&&!state.relayBattery){state.relayPower=false;save();}}
- return {relay,bearing,scene,remember,replay,advance,
+ return {relay,bearing,scene,remember,replay,advance,archiveScene,
    get transcript(){return transcript.map(copy);},
    get current(){return speaking()?{...copy(caption),scene:caption.scene,source:caption.source}:null;},
    bindBattery(fn){batteryReader=fn;},say,cue,clear,update,objective,openRelay,closeRelay,drawRelay,turn,power,transmit,signal,get speaking(){return speaking();},get panelOpen(){return !!relayPanel?.isConnected;},get state(){return {...state,relayBattery:batteryPresent(),relayPower:relayPowered(),heard:[...state.heard]};}};

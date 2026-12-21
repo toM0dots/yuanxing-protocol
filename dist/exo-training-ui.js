@@ -2,13 +2,16 @@
 const ExoTrainingUI = (() => {
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const info={
-    fire:{number:'01',code:'FIRE CONTROL',name:'瞄准训练',eyebrow:'第 7 集 · 老林的工位',tag:'练好瞄准，守住机库',brief:'炮口在迫降时受了损。老林修好了机库南侧的靶场，等你来试射。先记录子弹为什么打偏，再训练瞄准辅助，带着更准的机甲守住防线。',purpose:'靶场面向南侧拦弹墙，西侧留有安全通道。射击、维修和测试都能在这里完成。',steps:[['记录每次射击','换几个距离和位置开火，记录磁场、目标移动和高低差对瞄准的影响。'],['教机甲修正偏差','回到工位，用射击记录训练模型。误差足够小，就能安装瞄准辅助。'],['再出发，看看准不准','安装后重新出击。新射击只用于独立测试，不会自动加入训练。']]},
+    fire:{number:'01',code:'FIRE CONTROL',name:'瞄准训练',eyebrow:'第 7 集 · 老林的工位',tag:'练好瞄准，守住机库',brief:'老林把机库东侧的接驳坪腾了出来。路上还有人，先把迫降时震歪的炮口校准。近处打准了，远处也得试。',purpose:'靶场面向南侧拦弹墙，西侧留有安全通道。射击、维修和测试都能在这里完成。',steps:[['记录每次射击','换几个距离和位置开火，记录磁场、目标移动和高低差对瞄准的影响。'],['教机甲修正偏差','回到工位，用射击记录训练模型。误差足够小，就能安装瞄准辅助。'],['再出发，看看准不准','安装后重新出击。新射击只用于独立测试，不会自动加入训练。']]},
     terrain:{number:'02',code:'FIELD NOTES',name:'地形勘测',eyebrow:'K–09 · 为撤离队探路',tag:'先探路，再放心出发',brief:'沿断脊河谷勘测河岸、陡坡和洞口。机甲留在稳固路面，让探测车先试，再用沿途记录学会判断，减少装甲损伤。',purpose:'先收集六处真实地形的通行结果，再继续前往四段未参与学习的新路线，检查判断是否可靠。',steps:[['试走六种地形','沿青灯找到观察点，派出探测车。记录地面承重、坡度、抓地力，以及能否通过。'],['学会判断哪条路安全','用测量结果训练决策树，看看它根据什么决定通过或绕行。'],['试试四段新路线','继续在河谷寻找四段未参与训练的路，边走边检查规则。桥面和青灯绕行路始终可走。']]}
   };
   const normalize=kind=>kind==='terrain'?'terrain':'fire';
   const stateObject=value=>value&&typeof value==='object'?value:{};
   function status(kind,value){
-    const s=stateObject(value),done=kind==='fire'?s.completed:s.unlocked;
+    const s=stateObject(value);
+    const live=kind==='fire'&&s.completed&&Array.isArray(s.logs)&&typeof ExoFireControl!=='undefined'&&ExoFireControl.progress?.(s);
+    const done=kind==='fire'?(live?live.cleared:s.completed):s.unlocked;
+    if(live&&!done)return {label:'接驳口已守住',detail:live.hint,done:false};
     if(done)return {label:kind==='fire'?'瞄准已校准':'地形辅助已安装',detail:kind==='fire'?'瞄准辅助已通过独立测试':'四段新路线全部判断正确',done:true};
     if(kind==='fire')return {label:s.active?'正在校准瞄准':s.installed?'瞄准辅助已安装':s.logs?.length?'射击记录已保存':'准备好就出发',detail:s.logs?.length?`${s.logs.filter(p=>p.role==='train').length} 条训练记录`:'先去靶场，记录几次射击',done:false};
     return {label:s.active?'沿途勘测中':s.rows?.length?'测量结果已保存':'准备好就出发',detail:`已测地形 ${s.rows?.length||0} / 6 · 新路线测试 ${s.checks?.filter(p=>p.correct).length||0} / 4`,done:false};
@@ -29,11 +32,11 @@ const ExoTrainingUI = (() => {
     if(kind==='terrain'&&typeof ExoTerrainWildsUI!=='undefined')return ExoTerrainWildsUI.panel(states.terrain,unit);
     kind=normalize(kind);const i=info[kind],s=stateObject(states[kind]),st=status(kind,s),G=ExoTrainingGround;
     const terminal=G.terminals.find(t=>t.id===kind),surface=typeof ExoWorld==='undefined'||!ExoWorld.cave,near=!!unit&&surface&&!unit.flight&&Math.hypot(unit.x-terminal.x,unit.y-terminal.y)<terminal.r,canBegin=near||!!s.active;
-    const action=canBegin?(kind==='terrain'?(s.active?'继续收集数据':'开始练习'):(s.active?'继续瞄准训练':'看看怎么练')):'前往练习工位';
+    const action=canBegin?(kind==='terrain'?(s.active?'继续收集数据':'开始练习'):(s.active?'继续瞄准训练':s.completed&&!st.done?'继续校验':'看看怎么练')):'前往练习工位';
     return `<div class="tg-dossier" data-training="${kind}"><nav class="tg-tabs" aria-label="选择练习">${Object.keys(info).map(key=>`<button ${key===kind?'aria-current="page"':''} onclick="Exo.visitTraining('${key}')">${info[key].name}</button>`).join('')}</nav><header class="tg-header"><div><span class="tg-eyebrow">${i.eyebrow}</span><h2>${i.name}</h2></div><span class="tg-status ${st.done?'complete':''}"><i></i>${st.label}</span></header><p class="tg-brief">${i.brief}</p><section class="tg-launch"><div><strong>${st.detail}</strong><span>${s.active?'进度已保存，随时可以继续':near?'已抵达工位':'沿维护路到达工位，就能开始'}</span></div><button class="primary" onclick="Exo.${canBegin?'beginTraining':'navigateTraining'}('${kind}')">${action} <span aria-hidden="true">→</span></button></section><figure class="tg-map-frame">${schematic(kind,surface?unit:null)}<figcaption><span><i></i> 维护通道</span><span><i class="sample"></i> 训练区</span><span><i class="validation"></i> 独立测试</span><span><i class="player"></i> 你的位置</span></figcaption></figure><ol class="tg-steps">${i.steps.map(([title,copy],n)=>`<li><span>0${n+1}</span><div><h3>${title}</h3><p>${copy}</p></div></li>`).join('')}</ol>${kind==='terrain'&&typeof ExoTerrainWildsUI!=='undefined'?ExoTerrainWildsUI.teaser(s):''}<details class="tg-shuttle"><summary>想快一点到达？</summary><p>搭乘接驳车直接到工位，已有记录和模型都会保留。</p><button onclick="Exo.transferTraining('${kind}')">直接到${kind==='fire'?'瞄准':'驾驶'}工位 ↗</button></details></div>`;
   }
   function summary(states={}){
-    return `<section class="tg-summary"><header><span class="tg-eyebrow">K–09 · 边走边学</span><h3>修好机甲，继续探路。</h3><p>老林的维修间是旅途中的歇脚处。南侧靶场能校准受损炮口；沿维护路继续向南，就要靠沿途观察判断哪段路还能走。</p></header><div class="tg-summary-sites">${Object.keys(info).map(key=>{const i=info[key],s=status(key,states[key]);return `<button onclick="Exo.visitTraining('${key}')"><span class="tg-summary-number">${key==='fire'?'瞄':'路'}</span><span><strong>${key==='fire'?'维修间 · 校准瞄准':'南部河谷 · 沿途勘测'}</strong><em>${s.detail}</em></span><span class="tg-summary-arrow" aria-hidden="true">→</span></button>`;}).join('')}</div></section>`;
+    return `<section class="tg-summary"><header><span class="tg-eyebrow">K–09 · 边走边学</span><h3>修好机甲，继续探路。</h3><p>老林的维修间是旅途中的歇脚处。东侧接驳坪能校准受损炮口。沿维护路继续向南，就要靠沿途观察判断哪段路还能走。</p></header><div class="tg-summary-sites">${Object.keys(info).map(key=>{const i=info[key],s=status(key,states[key]);return `<button onclick="Exo.visitTraining('${key}')"><span class="tg-summary-number">${key==='fire'?'瞄':'路'}</span><span><strong>${key==='fire'?'维修间 · 校准瞄准':'南部河谷 · 沿途勘测'}</strong><em>${s.detail}</em></span><span class="tg-summary-arrow" aria-hidden="true">→</span></button>`;}).join('')}</div></section>`;
   }
   function overlay(ctx,args={}){
     const {unit,c,w,h,project}=args;

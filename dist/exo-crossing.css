@@ -1,0 +1,49 @@
+/* A radio held up against the windscreen. The scene stays visible. */
+#modal:has(#beacon-receiver){
+  width:min(480px,94vw);max-width:none;max-height:94dvh;margin:auto 6vw auto auto;padding:0;
+  color:#f2f9f7;border:1px solid #77b5bf8a;border-radius:12px;overflow:auto;
+  box-shadow:0 18px 80px #040f1c99,inset 0 1px #bbfffd3b;
+  background:radial-gradient(115% 60% at 10% 0%,#21485d,#122b40 78%,#102739);color-scheme:dark
+}
+#modal:has(#beacon-receiver)::backdrop{background:linear-gradient(90deg,#04101f2b,#050e1d88)}
+#modal:has(#beacon-receiver)>.modalhead{display:none}
+#modal #beacon-receiver{padding:20px 26px 25px;text-align:left;letter-spacing:normal}
+#beacon-receiver :is(header,.bc-meter,.bc-times,.bc-status,footer){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#beacon-receiver header{font-size:13px;letter-spacing:.1em;color:#ffda9c}
+#beacon-receiver header i{display:inline-block;vertical-align:1px;width:7px;height:7px;border-radius:50%;background:#ffd28b;box-shadow:0 0 9px #ffac3b;margin-right:5px}
+#modal #beacon-receiver header button{min-width:36px;min-height:36px;padding:0;border:none;color:#b4cedc;background:none;font:26px/1 sans-serif;box-shadow:none}
+#modal #beacon-receiver h2{font:600 clamp(20px,4vw,25px)/1.45 var(--field-serif,serif);letter-spacing:.045em;color:#fff6df;margin:8px 0}
+#modal #bc-line{min-height:3.4em;margin:0 0 18px;color:#d2e6ef;font:15px/1.7 system-ui,sans-serif}
+#beacon-receiver .bc-meter{font-size:13px;color:#c5dbe1;padding-bottom:8px}
+#bc-duration,.bc-times{font:13px ui-monospace,monospace;letter-spacing:.02em}
+#bc-duration,#bc-count{color:#9ff5e7}
+#modal #beacon-receiver .bc-chart svg{display:block;width:100%;max-width:none;height:92px;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:#081c2b}
+#beacon-receiver .bc-times{padding-top:5px;color:#96b2c1;font-size:11px}
+#modal #bc-slider{display:block;margin:0 -8px 0 calc(33.333% - 8px);width:calc(66.667% + 16px);height:32px;padding:0;background:none;cursor:ew-resize;accent-color:#93efe1}
+#beacon-receiver .bc-status{font-size:12px;color:#c5dbe1;line-height:1.5;flex-wrap:wrap}
+#modal #beacon-receiver footer{margin-top:22px;justify-content:flex-end;flex-wrap:wrap}
+#modal #beacon-receiver footer button{margin:0;min-height:44px;padding:9px 13px;border:1px solid #93bbca63;border-radius:8px;background:#14334c;color:#dcecf1;font:600 14px/1.5 system-ui,sans-serif;box-shadow:none}
+#modal #beacon-receiver #bc-act{flex:1 1 auto;background:#f7d49b;color:#152b3a;border-color:#ffecc6}
+#beacon-receiver #bc-act kbd{display:inline-block;border:1px solid currentColor;border-radius:4px;padding:1px 5px;margin-right:.65em;font:600 12px/1.3 system-ui;color:inherit;background:none}
+#modal #beacon-receiver button:hover{filter:brightness(1.14)}
+#modal #beacon-receiver :focus-visible{outline:2px solid #b2faf1;outline-offset:3px}
+#modal #beacon-receiver [hidden]{display:none}
+#modal .story-log .bc-note{margin:14px 0 0;padding:12px 16px;border-left:2px solid #f5c890;background:#b5ddee0a;color:#f6ddae;font-size:14px}
+#modal .story-log .bc-note summary{cursor:pointer}
+#modal .story-log .bc-note p{color:#cae0ec;line-height:1.75;margin:10px 0 0}
+@media(max-width:640px),(max-height:530px){
+  #modal:has(#beacon-receiver){margin:auto}
+  #modal #beacon-receiver{padding:10px 16px 14px}
+  #modal #beacon-receiver h2{margin:2px 0 4px;font-size:19px}
+  #modal #bc-line{margin:0 0 8px;font-size:14px}
+  #modal #beacon-receiver footer{margin-top:10px}
+  #modal #beacon-receiver footer button{font-size:13px;padding:7px}
+  #modal #beacon-receiver .bc-chart svg{height:55px}
+}
+@media(max-height:405px){
+  #modal #beacon-receiver{padding:4px 14px 10px}
+  #modal #beacon-receiver h2{display:none}
+  #modal #beacon-receiver .bc-chart svg{height:42px}
+  #modal #bc-line{min-height:0;margin-bottom:4px;line-height:1.5}
+  #modal #beacon-receiver footer{margin-top:5px}
+}

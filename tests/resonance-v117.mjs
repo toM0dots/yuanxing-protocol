@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import * as T from '../dist/assets/ev01/three.module.mjs';
+import {createResonance} from '../dist/exo-resonance.mjs';
+import {createGuideLights} from '../dist/exo-guide-lights.mjs';
+import {createRepairLamps} from '../dist/exo-lamp-repair-render.mjs';
+import {createValleyScenery} from '../dist/exo-valley-scenery.mjs';
+import harness from './expedition-harness.cjs';
+
+const h=harness(),W=h.run('ExoWorld'),route=h.run('ExoStoryRoute'),grounds=h.run('ExoTrainingGround');
+const scene=new T.Scene(),points=h.run('ExoValley.points');
+globalThis.ExoStoryRoute=route;
+globalThis.ExoLampRepair=h.run('ExoLampRepair');
+const guide=createGuideLights(scene,{},W,h.run('ExoCanyonV2')),repair=createRepairLamps(scene,{},W);
+const valley=createValleyScenery(scene,W,points);
+const hits=[],ambience={enabled:true,contact(...a){hits.push(a);}},service={charging:null};
+let charge=1;
+const lamps={spares:ExoLampRepair.spares,level:()=>charge};
+const before=scene.children.length;
+const field=createResonance(scene,W,{route,guide:guide.root,repair:repair.root,sites:valley.group,
+ lamps,ambience,service,level:grounds.level});
+const {mesh}=field,fx=mesh.material.uniforms;
+assert.equal(scene.children.length-before,1);
+assert.equal(mesh.geometry.index.count,6);
+assert(mesh.material.depthTest&&!mesh.material.depthWrite&&!mesh.castShadow);
+const warning={...grounds.campaign.caution,listen:true,radius:100};
+let destination='aman';
+const o={unit:route.start,now:0,valley:{points,story:{},objective:()=>({id:destination})},
+ resonance:{detour:false,objective:{id:'route',point:warning,done:1}}};
+function at(time,p,paused=false){
+ o.now=time;o.unit=p;
+ field.update(o,paused);
+ assert(mesh.position.toArray().every(Number.isFinite));
+}
+at(0,route.start);
+const actual=guide.root.userData.fixtures.find(f=>f.x===mesh.position.x&&f.y===mesh.position.z);
+assert(mesh.visible&&actual&&mesh.position.y===actual.coreZ,'light begins at the first physical fixture');
+at(610,route.start);assert.equal(hits.length,0,'the intervening lamps stay quiet');
+const near={x:warning.x-330,y:warning.y};
+at(5000,near);assert.equal(hits.length,1);
+assert.deepEqual(mesh.position.toArray(),[warning.x,grounds.level+94,warning.y-34]);
+assert.deepEqual(hits[0].slice(2),[warning.x,warning.y-34]);
+at(5305,near);assert(fx.wave.value>0);
+at(5610,near);assert.equal(hits.length,2);assert.equal(fx.wave.value,0);
+for(let i=0;i<1000;i++)at(5700+i*16,near);
+assert.equal(hits.length,2,'no repeated contact sounds while waiting');
+at(22000,warning,true);assert(!mesh.visible);
+o.resonance.objective={id:'route',point:grounds.campaign.bypass[0],done:1};
+at(22100,warning);assert.equal(fx.answer.value,1,'confirmed tuning sends a reply to the same post');
+at(23100,warning);assert(!mesh.visible||!fx.answer.value);
+o.resonance.objective={id:'lamps',point:route.lamps[0],done:2};
+const box=route.lamps[1];
+at(26100,box);assert(mesh.visible);assert.equal(mesh.position.x,box.x);
+assert.equal(hits.length,3,'the second box is valid from a side road');
+at(26500,box,true);at(26900,box);
+assert.equal(hits.length,3,'a dialog cancels the pending second tap');
+charge=0;at(27000,box);assert(!mesh.visible,'a drained core stays dark');
+charge=1;o.resonance.objective={id:'mother',point:route.mother,done:3};
+at(27400,box);assert.equal(fx.answer.value,1);
+service.charging=lamps.spares()[1];o.valley.story.signal='public';
+at(29100,box);assert(mesh.visible&&fx.tint.value.getHex()===0x49f9e0);
+o.valley.story.signal='quiet';charge=.55;
+at(29200,box);assert.equal(fx.tint.value.getHex(),0xff902c);assert.equal(fx.gain.value,.55);
+service.charging=null;charge=1;
+ambience.enabled=false;o.reduced=true;o.resonance.detour=true;
+at(30000,points.aman);assert(mesh.visible&&fx.answer.value===0);
+const optic=valley.group.find(s=>s.id===destination).light.getWorldPosition(new T.Vector3());
+assert(mesh.position.equals(optic));
+const baseline=fx.power.value;
+for(let i=0;i<360;i++){
+ at(30000+i*17,points.aman);
+ assert.equal(fx.wave.value,0);assert.equal(fx.power.value,baseline);
+}
+assert.equal(hits.length,3,'muted field never calls the audio mixer');
+at(37100,{...points.aman,flight:true});assert(!mesh.visible);
+o.c={storyFrame:true};at(37200,points.aman);assert(!mesh.visible);
+o.c=null;o.combat={trial:true};at(37300,points.aman);assert(!mesh.visible);
+o.combat=null;o.valley.dialogue='aman';at(37400,points.aman);assert(!mesh.visible);
+o.valley.dialogue='';o.resonance=null;at(37500,points.aman);assert(!mesh.visible);
+field.dispose();assert.equal(scene.children.length,before);
+valley.dispose();repair.dispose();guide.dispose();
+console.log('Field resonance passed. One depth-tested quad, two triangles, no lights, no timers.');

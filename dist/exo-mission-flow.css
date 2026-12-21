@@ -1,0 +1,29 @@
+/* The marker, route distance and next action share a single tap target.
+   Existing hidden / interaction and local-map states take precedence. */
+.exo #exo-field .hud-stack #campaign-hud:not([hidden]),
+body.q-on .exo #exo-field .hud-stack #campaign-hud:not([hidden]){
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:9px;row-gap:1px;
+  max-width:100%;width:max-content;padding-block:6px!important;
+  background:linear-gradient(90deg,#092638c4,#112e43a6 77%,transparent)!important;
+}
+#exo-field .hud-stack #campaign-hud::before{grid-row:1;grid-column:1}
+#exo-field #campaign-hud-title{grid-column:2;grid-row:1}
+#exo-field #campaign-hud-distance{grid-column:3;grid-row:1;font-variant-numeric:tabular-nums}
+.exo #exo-field .hud-stack #campaign-hud #campaign-hud-detail:not([hidden]){
+  grid-column:2/-1;grid-row:2;display:block;margin:0!important;
+  color:#bdf3f0;font:500 12px/1.4 var(--flight-type,var(--exo-ui));font-variant-numeric:tabular-nums;
+  text-overflow:ellipsis;white-space:nowrap;overflow:hidden;letter-spacing:.02em;text-shadow:var(--field-shade);
+}
+.exo #exo-field .hud-stack .hud-course.fire-progress{
+  width:max-content;max-width:100%;gap:3px;padding:8px 19px 8px 12px;line-height:1.45;
+  background:linear-gradient(90deg,#092638cf,#112e43b0 84%,transparent);
+}
+.exo #exo-field .fire-progress .hud-eyebrow{font-size:12px;color:#ffe19d;letter-spacing:.04em}
+.exo #exo-field .fire-progress .hud-samples{font-variant-numeric:tabular-nums;font-size:14px}
+.exo #exo-field .fire-progress small{color:#bcf4ee;line-height:1.5;font-size:13px}
+.exo-shell .mission-step{margin:0 0 16px;color:#a6e9df;line-height:1.65;font-size:14px}
+@media(max-height:560px),(max-width:400px){
+  .exo #exo-field .hud-stack #campaign-hud #campaign-hud-detail:not([hidden]){font-size:11px}
+  .exo #exo-field .hud-stack .hud-course.fire-progress{padding:4px 12px 4px 8px;gap:1px}
+  .exo #exo-field .fire-progress .hud-samples,.exo #exo-field .fire-progress small{font-size:12px}
+}

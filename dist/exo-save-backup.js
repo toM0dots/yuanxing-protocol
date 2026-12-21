@@ -29,7 +29,7 @@ const ExoSaveBackupLib=(()=>{
    try{const j=JSON.parse(raw);if(j.stage==='committed'){try{storage.removeItem(JOURNAL);}catch{}blocked=false;return true;}if(j.stage!=='applying')throw Error('unknown transaction');const before=entries(j.before,false);if(!Object.hasOwn(j.before,'exo-valley-v1'))before['exo-valley-v1']=storage.getItem('exo-valley-v1');replace(before);storage.removeItem(JOURNAL);blocked=false;error='';return true;}
    catch{blocked=true;error='上次导入没有完成。请先恢复原存档，再继续游戏。';return false;}
   }
-  function bundle(overrides={}){const data={...read(),...overrides};entries(data);return {format:FORMAT,version:1,createdAt:new Date().toISOString(),build:'living114',entries:data};}
+  function bundle(overrides={}){const data={...read(),...overrides};entries(data);return {format:FORMAT,version:1,createdAt:new Date().toISOString(),build:'relay117',entries:data};}
   function restore(input){
    if(blocked)throw Error(error);const parsed=typeof input==='string'?parse(input):parse(JSON.stringify(input)),before=read();importing=true;
    try{storage.setItem(JOURNAL,JSON.stringify({stage:'applying',before}));}catch{importing=false;throw Error('浏览器空间不足或禁止写入。原存档没有改变。');}

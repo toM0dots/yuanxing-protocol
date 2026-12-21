@@ -8,7 +8,7 @@ const ExoValleyStory=(()=>{
     new:['aman','去谷口找阿满。她穿着橙色外套，守在旧舱门旁。'],
     box:['box','沿车辙找摔开的记录器。盖子上刻着一个“满”字。'],
     nest:['nest','顺着铜线找小兽的窝。松开推进器，找那一点橙光。'],
-    shelter:['shelter','把拾音头带到临时营灯，选一个插口接回救援台。']
+    shelter:['shelter','把拾音头带到临时营灯。两个插口只能接一个，拿不准就先问问阿满和小鱼。']
   };
   const names={aman:'阿满的扳手',box:'摔开的记录器',nest:'窝里的橙光',shelter:'一盏灯，两个插口',fish:'值班簿的最后一行',lin:'维修间的回音'};
   const reply=(speaker,text)=>({type:'line',speaker,text});
@@ -54,59 +54,64 @@ const ExoValleyStory=(()=>{
     if(id==='aman'){
       if(s.stage==='new'){
         const hello=c.knocked
-          ?'在舱里回敲的，是你吧？我是阿满。小兽叼走了拾音头。下一个人再敲，救援台就听不见了。'
-          :'叫我阿满，码头修舱门的。雨一大，喊破嗓子也没用。偏偏有只小兽叼走了救援台的拾音头。';
+          ?'舱里回敲的，是你吧？我是阿满。小兽叼走了拾音头。下一个人再敲，我就听不见了。'
+          :'叫我阿满，码头修舱门的。雨一大，隔着门喊破嗓子也没用。偏偏小兽叼走了救援台的拾音头。';
         const clue='我得守住谷口。你能帮我把拾音头找回来吗？白色小盒子，带一盏橙灯。';
         return say('阿满',s.asked?clue:hello,option('help','帮阿满找拾音头'),
           ...(s.asked?[]:[option('ask',c.knocked?'回我那两下的是你吗？':'拾音头怎么救人？')]));
       }
       if(!linked){
         const tip={box:'我追那小贼，摔了个屁股墩儿。沿车辙找找，我的记录器还躺在那儿呢。',
-          nest:'你慢慢靠近。它要的是铜丝，别跟它抢。把白盒子拿回来就行。',
-          shelter:'嘿，还亮着！快送到营灯底下。小鱼守着短波，该听见你了。'};
+          nest:'别跟它抢。铜丝给它，白盒子给我。你慢慢靠近，瞧它耳朵朝哪儿转。',
+          shelter:'我想接静频。声饵往远处投，别让大兽摸到窝边。唉，刚才我还骂它是个小贼。'};
         return say('阿满',tip[s.stage]);
       }
       if(s.marked)return say('阿满','瞧，扳手上这两个小坑。敲第一下没人应，我就摸摸第二个，再等一声。');
-      const report=open?'九盏灯一串起来，隔着雨都数得清。下回接人，问他数到第几盏就行。'
-        :'八格电，够放两回声饵。第一回引开兽群，第二回给走得慢的人争点工夫。';
+      const report=open?'九盏灯，隔着雨也数得清。往后我接人，领他们绕开那只窝。'
+        :'八格电，够放两回声饵。头一回把大兽引离窝边，再一回留给走得慢的人。';
       return say('阿满',(c.repaired>0?'你修的路灯也亮了。':'')+report,option('mark','在扳手上敲两下'));
     }
     if(id==='box'){
       if(s.stage==='new')return say('AEGIS','盖子上刻着一个“满”字。先问问谷口那位穿橙色外套的机修工。');
-      if(s.stage!=='box')return say('AEGIS',s.played?'旧带停在“再等一声”后面。那一格，值班员没划掉。'
+      if(s.stage!=='box')return say('AEGIS',s.played?'带子快转完了，阿满才报出名字。值班员一直没关台。'
         :s.method?'充电线留在原处。拾音头已经取回。':'充电线上有两排细齿印。循着散落的铜丝，去窝边找橙光。');
-      const record=s.pod?'你在舱里收到了两组敲击。':'值班带上有两组敲击。';
-      return say('AEGIS',s.played?'我撤掉了“回声”的标记。表针停了，盖缝里卡着一截咬扁的铜线。'
-        :record+'我把后一组标成了回声。可那两下之间，多了半拍。',
+      return say('AEGIS',s.played?'带尾有个声音在说“我叫阿满”。我撤掉了“回声”的标记。'
+        :s.pod?'旧带上也有一段“回声”。跟你在舱里听到的一样，第二下慢了半拍。'
+          :'值班带上有两组敲击。我把后一组标成了回声。可第二下慢了半拍。',
         option('inspect','掀盖检查断线'),...(s.played?[]:[option('play','倒回旧值班带')]));
     }
     if(id==='nest'){
       if(s.stage==='new')return say('陆寻','它把铜丝绕成圈，护着个白盒子。谷口那位机修工，找的是这个吗？');
       if(s.stage==='box')return say('陆寻','橙灯还在闪。先去看一眼路边的记录器，弄清这根线通到哪儿。');
-      if(s.method)return say('陆寻',slow?'又探头了。你也记得那个慢半拍的声音？':'铜丝给它，拾音头归我。它把窝修得倒比我整齐。');
-      return say('AEGIS','小兽在抽铜线垫窝。爪子底下的拾音头还能发信。短波里，小鱼开始点名了。',
+      if(s.method){
+        if(linked)return say('陆寻',open?'灯亮了，走这条路的人会多起来吧。嘘，我轻点儿。'
+          :'歇着吧，小家伙。下回投声饵，我往远处扔。');
+        return say('陆寻',slow?'又歪头了。你也记得那个慢半拍的声音？':'你慢慢盘。铜丝给你，拾音头归我。');
+      }
+      return say('AEGIS','小兽咬着铜丝。短波里，小鱼在点名。每隔几个名字，拾音头就传来一声细叫。',
         option('knock','敲两下，第二下慢半拍'),option('wait','不出声，听完点名'));
     }
     if(id==='shelter'){
       if(linked)return say('AEGIS',objective(s).text);
       if(!s.method)return say('陆寻','搪瓷杯边有两个空插口。'+(s.stage==='new'?'先回谷口问问阿满。':objective(s).text));
-      return say('小鱼','救援台，小鱼。左边接公频，亮灯给赶路的人补给。右边接静频，我替你转发声饵。接头只能压一次。',
+      return say('小鱼','我想接公频，给没电的人亮九盏灯。阿满想接静频，用声饵护住小窝。接头只能压一次。',
         option('public','左 · 公频，免费修甲充电'),option('quiet','右 · 静频，声饵 8 → 4 格'));
     }
     if(id==='fish'){
       if(!linked){
         const tip={new:'救援台，小鱼。谷口那条线断了。见到守在旧舱门旁的阿满，替我问一声。',
-          box:'阿满摔了记录器。车辙旁那一台，盖上刻着她的名字。',
-          nest:'耳机里全是沙沙声。好像有什么在抽铜丝。靠近窝边时，脚步放轻点。',
-          shelter:slow?'慢半拍的，是你吧？我还等你把拾音头接回营灯。':'我点完名还会等一会儿。你带着拾音头？到营灯底下接好，我来试线。'};
+          box:'车辙旁那台记录器里，有我头一回值夜班的录音。差一点，我就关早了。',
+          nest:'听见了吗？我停下来等人答到，耳机里就响一声。替我去窝边看一眼。',
+          shelter:'我想接公频。有人走到这儿，短波机早没电了。我就是喊哑了，他们也只能看灯。'};
         return say('小鱼',tip[s.stage]);
       }
-      const greeting=slow?'我差点就在簿子上给你写个“慢半拍”。':'我点完名，没关台。你听到最后了？';
-      if(!s.signed)return say('小鱼',greeting+'这支笔给你。最后一行，填什么名字？',option('sign','签下名字 · 陆寻'));
+      const greeting=slow?'慢半拍的那位，我认得。':'我点完名没关台。你听到最后了？';
+      if(!s.signed)return say('小鱼',greeting+(open?'数清九盏灯，离进门还差几步。':'灯闪两下，我只敢记个信号。')+
+        '见到你，才敢记名字。',option('sign','签下名字 · 陆寻'));
       if(readLamp(c,3))return say('小鱼','陆寻，那张烧水的纸条没写最后等到了谁。我值夜班，就照着再烧一壶。');
       if(readLamp(c,2))return say('小鱼','陆寻，红围巾的事，我也只在录音里听过。谁拿走的？失物簿上那一栏还空着。');
       if(readLamp(c,1))return say('小鱼','陆寻，你看过那辆车的清单吧？十七张折叠床。我总想，司机自己坐哪儿？');
-      return say('小鱼',open?'陆寻，我在你名字旁画了九个小圆点。值夜班的人看一眼，就知道哪一站还亮着。'
+      return say('小鱼',open?'陆寻，九盏灯，隔着雨能看清几盏？下回有人问路，我想报个准数。'
         :'陆寻，我在你名字旁点了两点。琥珀灯每晚都这么闪，我认得。');
     }
     if(id==='lin'){
@@ -132,53 +137,54 @@ const ExoValleyStory=(()=>{
     switch(choice){
       case 'ask':
         s.asked=true;
-        return [reply('阿满',c.knocked?'是我，拿扳手敲的。你一回敲，我手一哆嗦。再敲给你听，第二下就慢了半拍。'
-          :'在铁皮上敲两下，拾音头就能把声音送上短波。台里也敲两下，让人知道有人在听。')];
+        return [reply('阿满',c.knocked?'是我。都要收扳手了，铁皮忽然响了。手一哆嗦，回你的第二下就慢了半拍。'
+          :'隔着两层铁皮，喊也白喊。贴上拾音头，连指甲刮门的动静都能传回台里。')];
       case 'help':{
         s.pod=!!c.knocked;
         s.stage='box';
-        const backstory=s.pod?'你一回敲，我手里的扳手就慢了半拍。'
+        const backstory=s.asked?'':s.pod?'你一回敲，我手里的扳手就慢了半拍。'
           :'有人敲两下铁皮，救援台就回两下。';
-        const duty='小鱼每回点名，末尾总空一行。她说，得给没报上名字的人留个地方。';
-        const hint='顺车辙找刻着“满”字的记录器。拾音头就从那儿丢的。';
-        return [reply('阿满',s.asked?duty:backstory+'小鱼点完名，总空一行给还没回来的人。'),
-          reply('阿满',hint)];
+        return [reply('阿满',backstory+'小鱼点完名，总空一行。那年我就签在那儿。'),
+          reply('阿满','顺车辙找刻着“满”字的记录器。听听旧带子，就知道我为啥守着这道门了。')];
       }
       case 'play':
         s.played=true;
-        return [reply('旧值班带','……那一行，别急着划掉。手冻僵了，敲第二下得攒口气。再等一声。'),tone('reply')];
+        return [reply('旧值班带','……别关台。手冻僵了，敲第二下得攒口气。那一行空着，再等一声。'),tone('reply')];
       case 'inspect':
         s.stage='nest';
-        return [reply('陆寻','两排牙印。原来它想要的是铜丝。瞧，地上还拖着一条，一直伸到窝边。'),
-          reply('AEGIS','咬断的是充电线。备用电池还在供电。亮着橙灯的白盒子，就是拾音头。')];
+        return [reply('陆寻',s.played?'原来阿满也等过别人来开门。咦，这截铜丝上有两排小牙印。'
+          :'两排牙印。小家伙叼走盒子，是看中了这根铜丝？'),
+          reply('AEGIS','咬断的是充电线。备用电池还在供电。沿铜丝找橙灯，白盒子就是拾音头。')];
       case 'knock':
         s.method=choice;s.stage='shelter';
-        return [tone('knock'),tone('reply'),reply('小鱼','慢半拍的那位，听见没？我也把第二下往后挪了一点。'),
-          reply('陆寻','听见了。它一竖耳朵就松了爪。我拿到了，这就往营灯那边走。')];
+        return [tone('knock'),tone('reply'),reply('小鱼','第二下慢半拍……我也照着敲了。刚才那一声细的，也是你吗？'),
+          reply('陆寻','是小兽在叫。它歪头听你回敲，嘴一松，拾音头就滚到我脚边了。')];
       case 'wait':
         s.method=choice;s.stage='shelter';
-        return [reply('小鱼','……最后一行，先空着。雨还没停。听得见的人，往营灯这边走。'),
-          reply('陆寻','它抽走了最后一缕铜丝。我捡起拾音头，没出声。她还在等。')];
+        return [reply('小鱼','……最后一行，先空着。我不关台。刚才那一声，能再来一遍吗？'),
+          reply('陆寻','我没出声。看清了，是小兽在叫。它把铜丝盘进窝里，拾音头滚了出来。')];
       case 'public':
       case 'quiet':{
         const open=choice==='public';
         s.stage='done';s.signal=choice;
         return [tone(open?'beacon':'call'),{type:'reward',id:choice,title:open?'灯下补给':'静频转发'},
-          reply('小鱼',open?'一、二……九。九盏灯都亮了！我在天线底下。值班簿上，还差一个名字。'
-            :'琥珀灯眨了两下。收到了。来天线底下找我吧，值班簿上还差一个名字。')];
+          reply('小鱼',open?'一、二……九！过窝边的人，脚步放轻点。天线底下，等你来签名字。'
+            :'琥珀灯眨了两下。声饵往远处投，路上我盯着。来天线底下签名字吧。')];
       }
       case 'mark':
         s.marked=true;
-        return [tone('knock'),reply('阿满',s.pod?'对，就是这个响动。我听见你在舱里敲的时候，手心全是汗，差点把它扔了。'
-          :'嘿，留下两个小坑。往后敲门，我就照你这个节拍敲。')];
+        return [tone('knock'),reply('阿满',s.pod?'听你在舱里敲，才知道门外的人手也会抖。说好了，敲两下，慢点也等。'
+          :'当年我在门里，冻得攥不住拳头。换我在门外了。说好了，敲两下，慢点也等。')];
       case 'sign':
         s.signed=true;
         return [reply('陆寻','陆寻。大陆的陆，寻人的寻。'),
-          reply('小鱼','陆寻，到。笔借我，给下一个人再画一行。咱们……再等一声。')];
+          reply('小鱼',s.played?'陆寻，到。阿满签完也没放下笔。来，给下一个人留一行。再等一声。'
+            :'陆寻，到。笔借我，给下一个人再画一行。咱们……再等一声。')];
       case 'captain':
         s.told=true;
         return [reply('陆寻','沈砚说，如果下面还有人，把他们带回有光的地方。'),
-          reply('老林','小鱼给人留一行。我给人留一盏。这门口的灯，往后换班也不关。')];
+          reply('老林',s.signal==='public'?'九盏灯领到营地。我这儿再留一盏，照着门槛。你去接人，开门的事归我。'
+            :'营灯只闪两下，我这门口就留一盏长亮的。敲慢点也行，我等着。')];
       default:return [];
     }
   }
@@ -186,14 +192,15 @@ const ExoValleyStory=(()=>{
   function journal(s,c={}){
     if(s.stage==='new')return s.asked?'谷口的阿满还在等。救援台听不见雨里的敲门声了。':'';
     const start=s.pod?'在谷口拿扳手回敲的，是阿满。':'阿满守着谷口，托我找回拾音头。';
-    if(s.stage==='box')return start+(s.played?'旧带里有人说，手冻僵了，敲第二下得攒口气。':'她的记录器摔在车辙旁。');
-    if(s.stage==='nest')return start+'断的是充电线。那两排小牙印，把我引向了铜丝窝。';
-    const heard=s.method==='knock'?'我故意敲慢了半拍。小鱼也敲慢了半拍。':'我没出声。小鱼念完最后一个名字，还在等。';
-    if(!s.signal)return heard+'拾音头拿回来了，只够接一路。';
+    const tape=s.played?'旧带里，第二下敲击过后，才听见那句“我叫阿满”。':'';
+    if(s.stage==='box')return start+(tape||'她的记录器摔在车辙旁。');
+    if(s.stage==='nest')return (tape||start)+'断的是充电线。两排小牙印，把我引向了铜丝窝。';
+    const heard=s.method==='knock'?'小鱼也敲慢了半拍。小兽歪头听，松了口。':'我没出声。小鱼等来一声细叫，是小兽。';
+    if(!s.signal)return heard+'该给没电的人引路，还是把大兽引离窝边？';
     const end=s.signal==='public'?'九盏青灯都亮了。灯下能免费修甲充能。':'琥珀灯眨了两下。声饵只用四格电。';
-    const note=s.told?'老林把沈砚的嘱托留在了门背后。':s.signed?'小鱼在我名字下又空出一行。'
-      :'值班簿的最后一行，在等一个名字。';
-    return heard+end+note;
+    const note=s.signed?'我名字下面，又空出一行。':'值班簿的最后一行，在等一个名字。';
+    return heard+end+note+(s.marked?'阿满的扳手上，多了两个小坑。':'')+
+      (s.told?'老林把沈砚的嘱托留在了门背后。':'');
   }
 
   return {create,view,choose,objective,journal};

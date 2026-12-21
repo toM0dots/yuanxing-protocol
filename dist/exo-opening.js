@@ -129,14 +129,14 @@ const ExoOpening=(()=>{
         return;
       }
       const listening=stage==='listen',waiting=listening||stage==='reply',locked=stage==='release'&&!ready;
-      const heard=sounded===0?'短波里只有沙沙声。':sounded===1?'咚。':'咚。　咚。';
+      const heard=sounded===0?'短波里只有沙沙声。':sounded===1?'咚。':listening?'咚。　咚。':'咚。……咚。';
       const lines={
-        power:['迫降谷　/　陆寻','沈队，听得见吗？','舱盖卡住了。短波机也没电了。','接通备用电源'],
+        power:['迫降谷　/　陆寻','沈队，听得见吗？','舱盖卡住了。短波机……连灯都不亮。','接通备用电源'],
         listen:['接收　/　未知呼号','短波里有动静',heard],
-        knock:['发信　/　陆寻','我也敲两下。',knocks?'第一下已发出。再敲一下。':'敲击舱壁，让对方听见你。',knocks?'再敲一下':'敲击舱壁'],
-        reply:['接收　/　未知呼号','有人听见了吗？',sounded?heard:'两下都发出去了。'],
-        release:['定位　/　谷口','有人回答了。','第二下慢了半拍。声音从谷口传来。',ready?'扳下紧急释放杆':'液压泵正在恢复压力…'],
-        escape:['EV–04　/　手动驾驶','舱盖已打开','跟着前面的青灯，走出残骸。']
+        knock:['发信　/　陆寻','我在这儿。',knocks?'一下。再敲一下。':'敲两下舱壁，让对方知道你还活着。',knocks?'再敲一下':'敲击舱壁'],
+        reply:['接收　/　未知呼号','听见了吗？',sounded?heard:'两下都发出去了。'],
+        release:['定位　/　谷口','有人在回我。','AEGIS 说是回声。可第二下慢了半拍。',ready?'扳下紧急释放杆':'液压泵正在恢复压力…'],
+        escape:['EV–04　/　手动驾驶','舱盖已打开','沿青灯走出残骸。短波别关。']
       };
       const [channel,title,line,action]=lines[stage];
       const signals=stage==='power'||stage==='escape'?'':'<div class="rx-pair">'+

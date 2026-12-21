@@ -45,6 +45,7 @@ const ExoDelivery=(()=>{
       <header><div class="v-cap"><i></i>EV–04　/　驾驶员　陆寻</div>
       <h2>沿途记录</h2><button onclick="closeModal()">${inField?'回到现场':'收起'}　↗</button></header>
       ${pocket||signed?`<div class="story-pocket">${pocket}${signed?`<button onclick="Exo.valleyNotes()">${signature()}<span>给下一个人　↗</span></button>`:''}</div>`:''}
+      ${typeof ExoCrossing!=='undefined'?ExoCrossing.entry(campaign?.state.beacon):''}
       <div class="story-hinge"><b>通讯与对话</b><small>最近在前　·　${entries.length} 条</small></div>
       ${transcript?`<ol>${transcript}</ol>`:'<p>还没有收到短波。有人回应时，我会把它记下来。</p>'}
    </section>`);

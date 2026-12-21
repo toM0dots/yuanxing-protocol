@@ -4,6 +4,14 @@
 
 A science-fiction exploration game with AI learning missions. Anyone can play from the link without an account or invitation.
 
+## The second knock in v117
+
+**继续冒险** resumes your existing route on the v116 map. On a new run, choose **开始冒险** and listen to the two replies from the cockpit. At the broken road, stop at the amber sign. Press **E** or tap **调谐警戒灯**. You can record the first knock and move on, or drag the receiver control past 0.93 seconds. **E** also extends the recording. Confirm to answer the caller. The detour, your entry in **N** and the voices at K–09 follow that decision. Prior saves beyond the crossing keep their progress.
+
+On **再等一声**, 小鱼 wants the evacuation lights bright enough to guide walkers whose radios went dead. 阿满 wants to keep the nest quiet. A lit memory lamp that you have read will also repair armor on the public channel or recharge energy on the quiet channel when you stop beside it outside combat. Drained lamps cannot supply power.
+
+The firing station uses actual training coverage, installed model quality, independent test shots and the three heavy targets. The HUD suggests the next missing shot. If you clear the gate first, you can return to fill in a distance without repeating the fight. The mission hands you back to 老林, then the parts depot and the southern relay. There are nine playable first-act objectives.
+
 ## The western relay in v116
 
 Choose **开始冒险** for the signal through the cracked cockpit glass. **自由探索 → 再等一声** takes you directly to the rescue trail. The transfer ring sits beyond the western boundary of K–09. Turn the camera as you walk and the ridge moves across the station, while the gas giant stays on the celestial sphere. Two orbital couriers circle above the pass. The transfer port is scenery outside the playable area.
@@ -44,8 +52,8 @@ Run these commands from the repository root with a recent Node release. The sing
 
 ```sh
 node tools/test.mjs
-node tools/portable-build.mjs ECHO9-v116.html
-node --experimental-vm-modules tools/verify-portable.mjs ECHO9-v116.html
+node tools/portable-build.mjs ECHO9-v117.html
+node --experimental-vm-modules tools/verify-portable.mjs ECHO9-v117.html
 ```
 
 An optional second argument to the build command supplies a directory of smaller archive WebPs with the original names. The review build uses the original pixel dimensions at WebP quality 84 for the 36 full gallery images. The original archive in `dist` is unchanged.
