@@ -71,13 +71,13 @@ const ExoFieldChart=(()=>{
     }
     for(const r of ExoStoryRoute.paths)line(r.points,r.kind==='side'?'#ffd790':'#fff3cb',r.kind==='side'?3:5,true);
     if(nav&&!nav.arrived){
-      line(nav.route.points,'#137680',8);
-      g.setLineDash([3,9]);line(nav.route.points,'#a3fff0',4);g.setLineDash([]);
+      line(nav.ahead||nav.route.points,'#137680',8);
+      g.setLineDash([3,9]);line(nav.ahead||nav.route.points,'#a3fff0',4);g.setLineDash([]);
     }
     for(const p of ExoStoryRoute.beacons)dot(p,wide?2.2:4,p.side?'#ffd88a':'#b3fff2','#216473');
     world.camps.forEach((c,i)=>{if(ExoSurvey.known(i)||ExoSurvey.canReturn(i))dot(c,8,'#157879','#f5ffdc');});
     for(let i=0;i<n;i+=2)dot({x:threats[i],y:threats[i+1]},5,'#fb8767','#793f2d');
-    valley?.landmarks(g,u,scale);
+    valley?.landmarks(g,u,scale,!!objective&&!!destination);
     const shade=g.createRadialGradient(0,0,70,0,0,162);
     shade.addColorStop(0,'#10324800');shade.addColorStop(1,'#132c4669');
     g.fillStyle=shade;g.fillRect(-160,-160,320,320);

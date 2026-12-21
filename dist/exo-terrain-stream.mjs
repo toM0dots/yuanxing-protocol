@@ -69,7 +69,7 @@ export function createTerrainStream(enabled=true){
   }
  }
  if(enabled&&typeof Worker!=='undefined'){
-  try{worker=new Worker(new URL('./exo-terrain-worker.js?v=20261220-frame118',import.meta.url));
+  try{worker=new Worker(new URL('./exo-terrain-worker.js?v=20261221-trail119',import.meta.url));
    worker.onmessage=({data})=>{if(data.error){failed=true;worker.terminate();worker=null;ready.clear();return;}cache(data);};
    worker.onerror=()=>{failed=true;worker?.terminate();worker=null;ready.clear();};
   }catch{failed=true;}

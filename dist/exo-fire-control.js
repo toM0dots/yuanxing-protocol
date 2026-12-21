@@ -38,7 +38,7 @@ const ExoFireControl = (() => {
       const tests=validation(s),missing=bands.filter(b=>!tests[b]),kills=s.completed?3:s.battle?.mainKills||0;
       const summary='重装 '+kills+'/3 · 验证 '+(3-missing.length)+'/3';
       const model=installedReady(s),cleared=!!(model&&s.completed&&!missing.length);
-      const hint=!model?'回到工位，重新校准并安装辅助':cleared?'接驳口已通 · 回维修间找老林':
+      const hint=!model?'回到工位，重新校准并安装辅助':cleared?'接驳口已通 · 前往北口吊装台':
         !s.assist?'打开「瞄准修正」启用辅助':
         missing.length===1&&missing[0]==='far'?'补远距 · 退到维修圈，切换目标':
         missing.length?'补测'+missing.map(b=>names[b]).join('、')+'距 · 偏差小于 2°':'验证通过 · 集中火力打重装';
@@ -74,12 +74,58 @@ const ExoFireControl = (() => {
   function loss(s,model=s){const rows=samples(s);return rows.length?rows.reduce((sum,p)=>sum+(predict(model,p)-p.y)**2,0)/rows.length:null}
   function drift(d,id,f={}){return 2.8+9*d/500+4.2*(f.wind||0)+5.4*(f.lead||0)+3.1*(f.height||0)+.16*Math.sin(id*2.13)}
   function available(s,u,rocks=[]){return s.battle.enemies.filter(e=>e.hp>0&&distance(e,u)<=range&&!ExoSandbox.blocked(u,e,rocks)).sort((a,b)=>distance(a,u)-distance(b,u))}
-  function aim(s,u,rocks=[]){const a=available(s,u,rocks);return a.find(e=>e.id===s.battle.target)||a[0]||null}
-  function cycle(s,u,rocks=[]){const a=available(s,u,rocks);if(!a.length)return;const i=a.findIndex(e=>e.id===s.battle.target);s.battle.target=a[(i+1)%a.length].id}
-  function deploy(s,u){s.active=true;s.phase='field';s.attempt++;s.battle=battle(s.attempt);s.trim=0;s.assist=!!s.installed;s.uiPending=null;Object.assign(u,{...(site?.spawn||{x:3000,y:2570}),vx:0,vy:0,energy:100});s.message=s.installed&&s.completed?progress(s).hint:s.installed?'瞄准辅助已开启。你来驾驶、选目标和开火，模型负责修正偏差。这一轮的新射击只用于独立测试，不会自动加入训练。':'猎脊兽闯进了 K–09 靶场，正在逼近维修站。按住开火，看看子弹偏向哪里；拖动瞄准修正滑块，可以手动把准星调回来。';save(s)}
+  function aim(s,u,rocks=[]){if(s.battle.drill)return s.battle.finishAt?null:s.battle.enemies[s.battle.station];const a=available(s,u,rocks);return a.find(e=>e.id===s.battle.target)||a[0]||null}
+  function cycle(s,u,rocks=[]){if(s.battle.drill)return;const a=available(s,u,rocks);if(!a.length)return;const i=a.findIndex(e=>e.id===s.battle.target);s.battle.target=a[(i+1)%a.length].id}
+  // All three stations use the same sensor, ray, model and held-out tests as the field.
+  function selectLane(s){
+    const b=s.battle,c=coverage(s);
+    let index=-1;
+    if(s.installed)index=bands.indexOf(progress(s).missing[0]);
+    else if(b.repeatCounts)index=site.lanes.findIndex((l,i)=>b.repeatCounts[i]<l.quota);
+    else if(!c.ready){
+      index=site.lanes.findIndex((l,i)=>c[bands[i]]<l.quota);
+      if(index<0)index=c.span<400?(b.station===0?2:0):c.windSpan<.3?(b.station===1?0:1):1;
+    }
+    if(index<0){
+      b.finishAt=b.time+.85;
+      b.target=null;
+      return;
+    }
+    b.target=b.station=index;
+    b.pad=site.lanes[index].pad;
+    b.quota=s.installed?1:site.lanes[index].quota;
+    b.collected=s.installed?0:b.repeatCounts?b.repeatCounts[index]:Math.min(c[bands[index]],b.quota);
+    b.extra=b.collected>=b.quota?progress(s).hint:'';
+  }
+  function slide(b){
+    for(const e of b.enemies){
+      const rail=site.lanes[e.id],phase=b.time*rail.rate+e.id;
+      e.x=rail.target.x+rail.travel*Math.sin(phase);
+      e.vx=rail.travel*rail.rate*Math.cos(phase);
+    }
+  }
+  function startDrill(s,u){
+    const b=s.battle;
+    b.drill=true;
+    if(!s.installed&&coverage(s).ready)b.repeatCounts=[0,0,0];
+    b.enemies=site.lanes.map(({target},id)=>({...ExoSandbox.enemy(id,target.x,target.y),sled:true,alert:0}));
+    selectLane(s);
+    if(b.pad)Object.assign(u,b.pad);
+    slide(b);
+    s.message=s.installed?'老林 / 用新射击复核，误差控制在 2° 内。':'老林 / 先试两发。看清弹着点，打偏也有用。';
+  }
+  function instruction(b,u){
+    const l=site.lanes[b.station],d=b.pad?distance(b.pad,u):0;
+    if(b.finishAt)return {heading:'记录齐了',summary:'正在传回工位',hint:'准备校准'};
+    const heading='0'+(b.station+1)+'  /  '+l.label+'　'+b.collected+' / '+b.quota;
+    if(d>24)return {heading,summary:'下一射位　'+metres(d)+' m',hint:'点击移入青圈  ·  E',move:true};
+    return {heading,summary:b.extra||l.tip,hint:'按住开火  ·  F'};
+  }
+  function deploy(s,u,mode){s.active=true;s.phase='field';s.attempt++;s.battle=battle(s.attempt);s.trim=0;s.assist=!!s.installed;s.uiPending=null;Object.assign(u,{...(site?.spawn||{x:3000,y:2570}),vx:0,vy:0,energy:100});s.message=s.installed&&s.completed?progress(s).hint:s.installed?'瞄准辅助已开启。你来驾驶、选目标和开火，模型负责修正偏差。这一轮的新射击只用于独立测试，不会自动加入训练。':'猎脊兽闯进了 K–09 靶场，正在逼近维修站。按住开火，看看子弹偏向哪里；拖动瞄准修正滑块，可以手动把准星调回来。';if(mode==='drill'&&site?.lanes&&(!s.installed||s.completed&&!progress(s).cleared))startDrill(s,u);save(s)}
   function alert(s,e){const b=s.battle;b.alarm=8;e.alert=12;let n=0;for(const other of b.enemies){if(other.hp>0&&distance(e,other)<650){other.alert=12;other.state='chase';if(other.id!==e.id){n++;b.signals.push({from:{x:e.x,y:e.y},to:{x:other.x,y:other.y},t:1.2})}}}return n}
   function fire(s,u,rocks=[]){
     const b=s.battle;if(!s.active||s.phase!=='field'||b.down||b.cooldown>0)return false;
+    if(b.drill&&(b.finishAt||distance(u,b.pad)>24))return false;
     const e=aim(s,u,rocks);if(!e){s.message='现在没有能打到的目标。向橙色敌人标记靠近，并避开遮挡；最大射程约为 41.7 m。';b.cooldown=.2;return false}
     b.target=e.id;b.cooldown=.55;
     const id=(s.logs.at(-1)?.id||0)+1,f=features(u,e),d=f.distance,correction=s.trim+(s.assist&&s.installed?predict(s.installed,f):0);
@@ -93,15 +139,23 @@ const ExoFireControl = (() => {
     // Required compensation = correction already applied + measured residual. Misses are valid samples.
     const row={id,schema:3,...f,correction,residual:measured,y:correction+measured,lateral:Math.tan(measured*rad)*d,hit,role:s.installed?'test':'train',attempt:s.attempt,assisted:!!(s.assist&&s.installed)};
     const checking=s.completed&&s.installed&&!progress(s).cleared;
+    if(b.drill){row.lane=b.station;b.lastShot=b.time;if(b.repeatCounts)b.repeatCounts[b.station]++;}
     record(s,row);
     b.beams.push({from:{x:u.x,y:u.y},to:{x:u.x+dx*travel,y:u.y+dy*travel},t:.3,hit});
     s.message=`${hit?'命中':'偏'+(measured>=0?'右':'左')+' '+metres(Math.abs(row.lateral))+' m'} · #${id} 已记录：${metres(d)} m / 磁场 ${f.wind>=0?'+':''}${f.wind.toFixed(2)} / 横移 ${f.lead>=0?'+':''}${f.lead.toFixed(2)} / 高差 ${f.height>=0?'+':''}${f.height.toFixed(2)}。`;
-    if(victim){victim.hp=Math.max(0,victim.hp-40*(1-ExoSandbox.profile(victim).armor));b.sparks.push({x:victim.x,y:victim.y,t:.45});if(victim.hp===0){b.kills++;if(victim.main)b.mainKills++;s.message=`${victim.main?'重装猎脊兽':'侦察猎脊兽'}已击败 · 主要敌人 ${b.mainKills}/3。`;if(b.mainKills===3){s.completed=true;s.phase='won';finishAttempt(s,'clear');s.uiPending='complete';s.message='维修附站安全了。再检查近、中、远距离的独立测试是否齐全，然后回维修间找老林。'}}else{const n=alert(s,victim);s.message=`敌人受伤了，正呼叫 ${n} 台附近的同伴！保持移动；需要休整时，按“撤回维修”，射击记录会保留。`}}
+    if(b.drill){
+      if(victim){victim.flash=b.time+.32;b.sparks.push({x:victim.x,y:victim.y,t:.35});}
+      selectLane(s);
+      if(!s.installed){
+        if(b.finishAt)s.message='老林 / 八发够了。现在让机甲算一遍，看看误差能小多少。';
+        else if(row.lane!==b.station)s.message=b.station===1?'老林 / 靶子一换方向，偏差也会变。去二号位看看。':b.station===2?'老林 / 还差远靶。炮口偏同一个角度，远处会错开多少？':'老林 / 再换个位置，对比两边的磁场。';
+      }
+    }else if(victim){victim.hp=Math.max(0,victim.hp-40*(1-ExoSandbox.profile(victim).armor));b.sparks.push({x:victim.x,y:victim.y,t:.45});if(victim.hp===0){b.kills++;if(victim.main)b.mainKills++;s.message=`${victim.main?'重装猎脊兽':'侦察猎脊兽'}已击败 · 主要敌人 ${b.mainKills}/3。`;if(b.mainKills===3){s.completed=true;s.phase='won';finishAttempt(s,'clear');s.uiPending='complete';s.message='维修附站安全了。再检查近、中、远距离的独立测试是否齐全，缺哪段就补哪段。'}}else{const n=alert(s,victim);s.message=`敌人受伤了，正呼叫 ${n} 台附近的同伴！保持移动；需要休整时，按“撤回维修”，射击记录会保留。`}}
     if(checking&&progress(s).cleared){
       s.phase='won';finishAttempt(s,'verified');s.uiPending='complete';
-      s.message='三个距离都已验证。把结果带回去给老林。';
+      s.message='三段验证通过。老林已在北口备好稳定架。';
     }
-    if(!hit&&!s.installed&&coverage(s).ready)s.message+=' 记录已经够了，随时可以撤回维修并训练瞄准辅助。';
+    if(!b.drill&&!hit&&!s.installed&&coverage(s).ready)s.message+=' 记录已经够了，随时可以撤回维修并训练瞄准辅助。';
     save(s);return true;
   }
   function finishAttempt(s,outcome){if(!s.attempt||s.attempts.some(a=>a.id===s.attempt))return;s.attempts.push({id:s.attempt,shots:s.battle.shots,hits:s.battle.hits,assisted:!!s.installed,outcome});s.attempts=s.attempts.slice(-20)}
@@ -109,6 +163,11 @@ const ExoFireControl = (() => {
   function tick(s,u,dt){
     if(!s.active||s.phase!=='field'||dt<=0)return;dt=Math.min(.05,dt);const b=s.battle;b.time+=dt;b.cooldown=Math.max(0,b.cooldown-dt);b.invulnerable=Math.max(0,b.invulnerable-dt);b.alarm=Math.max(0,b.alarm-dt);
     for(const key of ['beams','signals','sparks']){for(const p of b[key])p.t-=dt;b[key]=b[key].filter(p=>p.t>0)}
+    if(b.drill){
+      slide(b);
+      if(b.finishAt&&b.time>=b.finishAt){withdraw(s,u,'calibration');s.uiPending='workshop';}
+      return;
+    }
     if(b.down){b.down-=dt;if(b.down<=0){withdraw(s,u,'defeat');s.uiPending='workshop'}return}
     const safe=distance(u,base)<base.r;if(safe)b.hp=Math.min(100,b.hp+22*dt);
     for(const e of b.enemies){if(e.hp<=0)continue;e.attack=Math.max(0,e.attack-dt);e.alert=Math.max(0,e.alert-dt);const d=distance(e,u),chase=!safe&&(e.alert>0||d<190);e.state=chase?'chase':'patrol';
@@ -136,16 +195,24 @@ const ExoFireControl = (() => {
         <p>「你来选目标。让新装的辅助算出炮口该往哪儿偏。」</p>
         <p>${s.completed?'通道已经安全，防卫结果会保留。':'挡在门外的三头重装猎脊兽得先清掉。'}用近、中、远各一发新记录检查辅助，每发的偏差都要小于 2°。这些记录单独保存。</p>
         <p class="fc-tip">${p.summary}　${p.hint}</p>
-        <button class="primary" onclick="closeModal();Exo.courseDeploy()">${p.cleared?'再练一轮':s.completed?'出发补测':'出发守住接驳口'} →</button>
+        <button class="primary" onclick="closeModal();Exo.courseDeploy(${s.completed&&!p.cleared?"'drill'":''})">${p.cleared?'再练一轮':s.completed?'出发补测':'出发守住接驳口'} →</button>
         <button onclick="Exo.courseWorkshop()">查看已安装的模型</button></div>`;
     }
-    return `<div class="fc-panel"><div class="fc-eyebrow">第 7 集 · 老林的瞄准训练</div><h2>让每一发打得更准</h2><figure class="fc-threat"><img src="assets/visual-v13/stalker-valley.webp" alt="琥珀色核心、分层装甲与四足关节的机械猎脊兽"><figcaption>留意两件事：猎脊兽会侧移包抄，不同位置的磁场也会影响瞄准。</figcaption></figure><p>迫降震偏了炮口，磁场、敌人的横向移动和地形高差又让子弹更难打准。多换几个位置试射，机甲才能学会在不同情况下修正瞄准。</p><p><b>任务：</b>走近、退远，换几个位置，并试着打正在横向移动的敌人。每次开火都会自动记录距离、磁场、目标移动和高低差。</p><div class="fc-brief-grid"><div><b>01 / 换几个距离</b><p>近、中、远距离各射击至少 2 次，总共至少 8 次。最远和最近的记录需相差约 22.2 m。</p></div><div><b>02 / 试试移动目标</b><p>移动到不同磁场区域，等敌人侧移时再开火。至少记录 2 次对移动目标的射击。</p></div><div><b>03 / 回工位校准</b><p>用射击记录训练模型，让它一起考虑距离、磁场、目标移动和高低差，算出该修正多少。</p></div></div><button class="primary" onclick="closeModal();Exo.courseDeploy()">${s.logs.length?'继续射击，补充记录':'出发，记录射击'} →</button>${s.logs.length?'<button onclick="Exo.courseWorkshop()">打开瞄准设置</button>':''}<p class="fc-footnote">需要休整时可返回北侧工位。手机：左摇杆移动，右侧按钮开火。电脑：WASD 移动，F 开火，T 换目标，Q / R 手动修正。敌人靠近或受伤后会侧移包抄，记得保持移动。</p></div>`}
-  function panel(s){const c=coverage(s),m=metrics(s),params=[['w','距离影响 w₁',-20,24],['windW','磁场影响 w₂',-12,12],['leadW','移动提前量 w₃',-12,12],['heightW','高低差补偿 w₄',-12,12],['b','炮口基础偏差 b',-12,12]];return `<div class="fc-panel"><div class="fc-eyebrow">维修工位 · 瞄准设置</div><h2>用射击记录，修正瞄准偏差。</h2><p>${s.message}</p><div class="fc-data-strip"><div><strong>${c.count}</strong><span>射击记录</span></div><div><strong>${metres(c.span)} m</strong><span>最大射击距离差</span></div><div><strong>${c.moving}</strong><span>移动目标记录</span></div></div><div class="fc-distance-bands">${[['near','近距 约 4.4–12.2 m'],['mid','中距 约 12.2–25 m'],['far','远距 约 25–41.7 m']].map(([key,label])=>`<div class="${c[key]>=2?'ready':''}"><b>${c[key]} / 2</b><small>${label}</small></div>`).join('')}</div><div class="fc-condition-bands"><div class="${c.windSpan>=.3?'ready':''}"><b>${c.windSpan.toFixed(2)}</b><small>磁场变化 ≥ 0.30</small></div><div class="${c.moving>=2&&c.leadSpan>=.12?'ready':''}"><b>${c.moving} 发</b><small>移动目标至少 2 发</small></div><div><b>${c.heightSpan.toFixed(2)}</b><small>高低差变化 · 供模型参考</small></div></div><p class="fc-quality"><b>${progress(s).hint}</b>　${c.ready?'需要的记录已经齐了。点击“自动校准”，让模型根据这些记录调整瞄准。':'需要至少 8 发：近、中、远各 2 发，距离跨度至少约 22.2 m；换几个磁场区域，并记录至少 2 发移动目标。高低差也会记录，但没有最低要求。'} ${c.fitReady?'现在可以先试着校准；补齐不同情况下的记录后，才能安装辅助。':'先记录至少 5 发，且最远与最近距离相差至少约 1.9 m，就能开始校准。'}</p><canvas id="fc-chart" width="620" height="280" aria-label="瞄准模型图。横轴是距离，纵轴是所需修正角度。青线表示磁场、横移和高差都为零时的预测；橙点与短线之间表示每次射击的预测误差。"></canvas><p class="fc-chart-note">橙点是实测所需的修正角度，短线越短，预测越准。青线只表示磁场、横移和高差都为 0 的情况，所以不必穿过每个橙点。</p><div class="fc-fit-controls multi">${params.map(([key,label,min,max])=>`<label>${label} <output id="fc-${key}-value">${s[key].toFixed(2)}${key==='b'?'°':''}</output><input id="fc-${key}" type="range" min="${min}" max="${max}" step=".1" value="${s[key]}" oninput="Exo.courseSet('${key}',+this.value)"></label>`).join('')}</div><div id="fc-fit-status" role="status"></div><div class="fc-buttons"><button onclick="Exo.courseTrain(1)" ${c.fitReady?'':'disabled'}>校准一次</button><button onclick="Exo.courseTrain(1200)" ${c.fitReady?'':'disabled'}>自动校准 · 1200 步</button><button id="fc-install" class="primary" onclick="Exo.courseInstall()">安装瞄准辅助并出发 →</button><button onclick="closeModal();Exo.courseDeploy()">继续射击，补充记录</button></div><div id="fc-panel-status" role="status"></div><details><summary>每次射击都记录了什么？</summary><p>传感器记录四项输入，也叫特征：<b>[归一化距离、局部磁场、目标横移、高低差]</b>。再测量修正之后还偏了多少。已修正的角度加上剩余偏差，就是这次射击实际需要的修正量。</p><div class="fc-table"><table><thead><tr><th>射击</th><th>距离</th><th>磁场</th><th>横移</th><th>高差</th><th>所需修正</th><th>结果</th></tr></thead><tbody>${s.logs.slice(-10).map(p=>`<tr><td>#${p.id}${p.role==='test'?' · 测试':''}</td><td>${Math.round(p.distance)}m</td><td>${p.wind>=0?'+':''}${p.wind.toFixed(2)}</td><td>${p.lead>=0?'+':''}${p.lead.toFixed(2)}</td><td>${p.height>=0?'+':''}${p.height.toFixed(2)}</td><td>${p.y.toFixed(1)}°</td><td>${p.hit?'命中':'打偏'}</td></tr>`).join('')}</tbody></table></div><p>模型要靠这些记录分辨各种因素的影响。如果始终站在同一个位置打静止目标，就很难判断偏差究竟来自距离、磁场还是目标移动。</p></details><details><summary>想了解背后的 AI 原理？</summary><p>四项读数是特征，五个滑块控制模型参数。模型把各项特征乘以对应参数，再加上基础偏差，得到修正角度，这叫多变量线性回归。MSE 是预测误差平方的平均值，越小越好；自动校准使用梯度下降来降低它。</p><p>这种模型用于航天器多传感器标定、工业机器人误差补偿、能耗预测和风险评分。现实系统会有更多特征和非线性关系；这一关保留线性结构，让你能看见每个变量如何改变决策。</p></details>${m.testN?`<div class="fc-test-report">独立测试 ${m.testN} 发 · 平均瞄准偏差 ${m.testError.toFixed(2)}°。近距合格记录 ${validation(s).near} 发 · 中距 ${validation(s).mid} 发 · 远距 ${validation(s).far} 发（偏差 &lt; 2°）。这些新记录没有用于当前模型的训练。加入训练后，需要重新出击测试。<button onclick="Exo.courseImport()">加入训练，重新校准</button></div>`:''}<button onclick="closeModal();Exo.courseExit()">返回自由探索 · 保留记录</button></div>`}
+    if(site?.lanes&&typeof ExoTrainingUI!=='undefined'&&ExoTrainingUI.lesson)return ExoTrainingUI.lesson(s);
+    return `<div class="fc-panel"><h2>老林的瞄准训练</h2><p>在近、中、远三段记录八发射击。打偏也会留下记录。</p><button class="primary" onclick="closeModal();Exo.courseDeploy()">出发，记录射击 →</button></div>`;
+  }
+  function panel(s){const c=coverage(s),m=metrics(s),params=[['w','距离影响 w₁',-20,24],['windW','磁场影响 w₂',-12,12],['leadW','移动提前量 w₃',-12,12],['heightW','高低差补偿 w₄',-12,12],['b','炮口基础偏差 b',-12,12]];return `<div class="fc-panel"><div class="fc-eyebrow">维修工位 · 瞄准设置</div><h2>让机甲学会修正偏差</h2><p>${s.attempts.at(-1)?.outcome==='defeat'?'老林 / 我把你拖回来了。机甲已修好，原来的数据还在。下一轮先开火，边移动边找重装。':canInstall(s)?'这组参数已达标。装进机甲，到接驳口用新的射击验证。':c.ready?'先点自动校准。看橙色误差线缩短，平均平方误差降到 1 以下就能安装。':progress(s).hint}</p><div class="fc-data-strip">${bands.map(b=>`<div><strong id="fc-band-${b}">—</strong><span>${names[b]}距 · ${c[b]} 发</span></div>`).join('')}</div><p class="k09-compare">各段平均绝对偏差　原始读数 → 模型回算。还要用新的射击来验证。</p><div id="fc-fit-status" role="status"></div><div class="fc-buttons"><button onclick="Exo.courseTrain(1)" ${c.fitReady?'':'disabled'}>单步</button><button onclick="Exo.courseTrain(1200)" ${c.fitReady?'':'disabled'}>自动校准</button><button id="fc-install" class="primary" onclick="Exo.courseInstall()">安装瞄准辅助并出发 →</button><button onclick="closeModal();Exo.courseDeploy(\'drill\')">${s.installed?'返回现场':c.ready?'再测一组':'回靶场补测'}</button></div><div id="fc-panel-status" role="status"></div><details class="k09-coverage" ${c.ready?'':'open'}><summary>检查各段记录</summary><div class="fc-distance-bands">${[['near','近距 约 4.4–12.2 m'],['mid','中距 约 12.2–25 m'],['far','远距 约 25–41.7 m']].map(([key,label])=>`<div class="${c[key]>=2?'ready':''}"><b>${c[key]} / 2</b><small>${label}</small></div>`).join('')}</div><div class="fc-condition-bands"><div class="${c.windSpan>=.3?'ready':''}"><b>${c.windSpan.toFixed(2)}</b><small>磁场变化 ≥ 0.30</small></div><div class="${c.moving>=2&&c.leadSpan>=.12?'ready':''}"><b>${c.moving} 发</b><small>移动目标至少 2 发</small></div><div><b>${c.heightSpan.toFixed(2)}</b><small>高低差变化 · 供模型参考</small></div></div><p class="fc-quality"><b>${progress(s).hint}</b>　${c.ready?'需要的记录已经齐了。点击“自动校准”，让模型根据这些记录调整瞄准。':'需要至少 8 发：近、中、远各 2 发，距离跨度至少约 22.2 m；换几个磁场区域，并记录至少 2 发移动目标。高低差也会记录，但没有最低要求。'} ${c.fitReady?'现在可以先试着校准；补齐不同情况下的记录后，才能安装辅助。':'先记录至少 5 发，且最远与最近距离相差至少约 1.9 m，就能开始校准。'}</p></details><canvas id="fc-chart" width="620" height="280" aria-label="瞄准模型图。横轴是距离，纵轴是所需修正角度。青线表示磁场、横移和高差都为零时的预测；橙点与短线之间表示每次射击的预测误差。"></canvas><p class="fc-chart-note">橙点是实测所需的修正角度，短线越短，预测越准。青线只表示磁场、横移和高差都为 0 的情况，所以不必穿过每个橙点。</p><details><summary>手动调整五项参数</summary><div class="fc-fit-controls multi">${params.map(([key,label,min,max])=>`<label>${label} <output id="fc-${key}-value">${s[key].toFixed(2)}${key==='b'?'°':''}</output><input id="fc-${key}" type="range" min="${min}" max="${max}" step=".1" value="${s[key]}" oninput="Exo.courseSet('${key}',+this.value)"></label>`).join('')}</div></details><details><summary>每次射击都记录了什么？</summary><p>传感器记录四项输入，也叫特征：<b>[归一化距离、局部磁场、目标横移、高低差]</b>。再测量修正之后还偏了多少。已修正的角度加上剩余偏差，就是这次射击实际需要的修正量。</p><div class="fc-table"><table><thead><tr><th>射击</th><th>距离</th><th>磁场</th><th>横移</th><th>高差</th><th>所需修正</th><th>结果</th></tr></thead><tbody>${s.logs.slice(-10).map(p=>`<tr><td>#${p.id}${p.role==='test'?' · 测试':''}</td><td>${metres(p.distance)} m</td><td>${p.wind>=0?'+':''}${p.wind.toFixed(2)}</td><td>${p.lead>=0?'+':''}${p.lead.toFixed(2)}</td><td>${p.height>=0?'+':''}${p.height.toFixed(2)}</td><td>${p.y.toFixed(1)}°</td><td>${p.hit?'命中':'打偏'}</td></tr>`).join('')}</tbody></table></div><p>模型要靠这些记录分辨各种因素的影响。如果始终站在同一个位置打静止目标，就很难判断偏差究竟来自距离、磁场还是目标移动。</p></details><details><summary>想了解背后的 AI 原理？</summary><p>四项读数是特征，五个滑块控制模型参数。模型把各项特征乘以对应参数，再加上基础偏差，得到修正角度，这叫多变量线性回归。MSE 是预测误差平方的平均值，越小越好；自动校准使用梯度下降来降低它。</p><p>这种模型用于航天器多传感器标定、工业机器人误差补偿、能耗预测和风险评分。现实系统会有更多特征和非线性关系；这一关保留线性结构，让你能看见每个变量如何改变决策。</p></details>${m.testN?`<div class="fc-test-report">独立测试 ${m.testN} 发 · 平均瞄准偏差 ${m.testError.toFixed(2)}°。近距合格记录 ${validation(s).near} 发 · 中距 ${validation(s).mid} 发 · 远距 ${validation(s).far} 发（偏差 &lt; 2°）。这些新记录没有用于当前模型的训练。加入训练后，需要重新出击测试。<button onclick="Exo.courseImport()">加入训练，重新校准</button></div>`:''}<button onclick="closeModal();Exo.courseExit()">返回自由探索 · 保留记录</button></div>`}
   function chart(s){
     const el=document.getElementById('fc-chart');if(!el)return;
     const g=el.getContext('2d'),left=48,bottom=236,x=d=>left+d/range*540,y=v=>bottom-(v+12)/44*210;
     g.fillStyle='#0c1923';g.fillRect(0,0,620,280);g.font='11px system-ui';g.textAlign='left';
     const coverageNow=coverage(s);
+    for(const key of bands){
+      const label=document.getElementById('fc-band-'+key);if(!label)continue;
+      const rows=samples(s).filter(p=>band(p.distance)===key);
+      const mean=f=>(rows.reduce((total,p)=>total+Math.abs(f(p)),0)/rows.length).toFixed(1)+'°';
+      label.textContent=rows.length?mean(p=>p.y)+' → '+mean(p=>p.y-predict(s,p)):'—';
+    }
     for(const [a,b,key] of [[80,220,'near'],[220,450,'mid'],[450,750,'far']]){g.fillStyle=coverageNow[key]>=2?'#214a3c88':'#53331f44';g.fillRect(x(a),24,x(b)-x(a),212)}
     for(const v of [-10,0,10,20,30]){g.strokeStyle='#2b4350';g.beginPath();g.moveTo(left,y(v));g.lineTo(596,y(v));g.stroke();g.fillStyle='#a7bec8';g.fillText(v+'°',8,y(v)+4)}
     for(let i=0;i<=5;i++)g.fillText(metres(i*150),x(i*150)-8,255);
@@ -157,16 +224,16 @@ const ExoFireControl = (() => {
     for(const k of ['w','windW','leadW','heightW','b']){const label=document.getElementById('fc-'+k+'-value'),input=document.getElementById('fc-'+k);if(label)label.textContent=s[k].toFixed(2)+(k==='b'?'°':'');if(input)input.value=s[k]}
     const button=document.getElementById('fc-install');if(button){button.disabled=false;button.dataset.ready=ready?'true':'false';button.setAttribute?.('aria-disabled',String(!ready));button.textContent=ready?'安装瞄准辅助并出发 →':'看看还差什么 →'}
   }
-  function report(s){
+  function report(s,hoist=true){
     const m=metrics(s),p=progress(s),v=validation(s);
-    const action=p.cleared?'Exo.returnToStory()':p.ready?'Exo.courseWorkshop()':'closeModal();Exo.courseDeploy()';
-    const next=p.cleared?'回维修间找老林':p.ready?'用现有记录校准':s.installed?'出发补测':'继续试射';
+    const action=p.cleared?(hoist?'Exo.returnToStory()':'Exo.courseExit()'):p.ready?'Exo.courseWorkshop()':"closeModal();Exo.courseDeploy('drill')";
+    const next=p.cleared?(hoist?'前往北口吊装台':'回到接驳坪，继续探索'):p.ready?'用现有记录校准':s.installed?'出发补测':'继续试射';
     return `<div class="fc-panel"><div class="fc-eyebrow">接驳坪 · 防卫报告</div>
-      <h2>${p.cleared?'路通了。老林在等你。':'接驳口守住了。'}</h2>
-      <p>${!s.installed?'这次靠你手动修正。把射击记录带回工位，下一轮再检验辅助能否接手。':p.cleared?'三段距离都经得起复测。把这份记录带回去，老林就能装上稳定架。':'老林收到了你的战报。缺的距离可以下次单独补测，已经守住的路算数。'}</p>
+      <h2>${p.cleared?(hoist?'路通了。老林在等你。':'接驳口安全，三段验证通过。'):'接驳口守住了。'}</h2>
+      <p>${!s.installed?'这次靠你手动修正。把射击记录带回工位，下一轮再检验辅助能否接手。':p.cleared&&!hoist?'记录和瞄准辅助已经保存。离开靶场，或再试一轮。':p.cleared?'担架车过了闸。老林把稳定架送到了正北的吊装台，沿着路面双线往前就能装。也可以回维修间找老林。':'老林收到了你的战报。缺的距离可以下次单独补测，已经守住的路算数。'}</p>
       <div class="fc-data-strip"><div><strong>${m.raw===null?'—':m.raw+'%'}</strong><span>辅助关闭 · ${m.rawN} 发</span></div><div><strong>${m.assisted===null?'—':m.assisted+'%'}</strong><span>辅助开启 · ${m.assistedN} 发</span></div><div><strong>${m.testError===null?'—':m.testError.toFixed(2)+'°'}</strong><span>新射击平均瞄准偏差</span></div></div>
       <p>距离、走位和目标都在变。除了看命中率，还要检查没参加训练的新记录。近、中、远各需要一发开启辅助且偏差小于 2° 的射击。</p>
-      <p class="fc-tip">独立测试合格记录　近 ${v.near} / 中 ${v.mid} / 远 ${v.far}　${p.hint}</p>
+      <p class="fc-tip">独立测试合格记录　近 ${v.near} / 中 ${v.mid} / 远 ${v.far}　${p.cleared&&!hoist?'':p.hint}</p>
       <button class="primary" onclick="${action}">${next} →</button>
       ${p.ready?'':'<button onclick="Exo.courseWorkshop()">查看射击记录与模型</button>'}
       ${p.cleared?'<button onclick="closeModal();Exo.courseDeploy()">再打一轮</button>':'<button onclick="Exo.endTraining()">收起报告，保留进度</button>'}
@@ -180,11 +247,29 @@ const ExoFireControl = (() => {
     if(target){const q=p(target.x,target.y,70);if(q.d>65&&q.d<1900&&q.x>0&&q.x<w&&q.y>65&&q.y<h-60){const r=Math.min(25,Math.max(12,20*q.s));g.strokeStyle=target.alert>0?'#dcaa87':'#c4d9bd';g.lineWidth=1;g.globalAlpha=.8;for(const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]]){g.beginPath();g.moveTo(q.x+x*r,q.y+y*(r-6));g.lineTo(q.x+x*r,q.y+y*r);g.lineTo(q.x+x*(r-6),q.y+y*r);g.stroke();}g.globalAlpha=1;}}
     for(const beam of b.beams){const a=p(beam.from.x,beam.from.y,62),z=p(beam.to.x,beam.to.y,40);g.strokeStyle=beam.hit?'#b8e7ce':'#ddb08d';g.lineWidth=1.5+beam.t*4;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(z.x,z.y);g.stroke();g.beginPath();g.arc(z.x,z.y,5,0,7);g.stroke();}
     for(const v of b.signals){const a=p(v.from.x,v.from.y,60),z=p(v.to.x,v.to.y,60),t=1-v.t/1.2;g.setLineDash([3,9]);g.strokeStyle='#cf90663d';g.lineWidth=1;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(z.x,z.y);g.stroke();g.setLineDash([]);g.fillStyle='#deb790';g.beginPath();g.arc(a.x+(z.x-a.x)*t,a.y+(z.y-a.y)*t,3,0,7);g.fill();}
+    if(b.drill){
+      const l=b.pad;
+      if(l&&!b.finishAt&&distance(u,l)>24){
+        const pt=p(l.x,l.y,25);
+        if(pt.d>20&&pt.x>8&&pt.x<w-8&&pt.y>20&&pt.y<h-12){
+          g.strokeStyle='#9bffeb';g.lineWidth=2.3;
+          g.beginPath();g.moveTo(pt.x-9,pt.y-9);g.lineTo(pt.x,pt.y-2);g.lineTo(pt.x+9,pt.y-9);g.stroke();
+          g.fillStyle='#0b2836e0';g.fillRect(pt.x-34,pt.y-39,68,23);
+          g.fillStyle='#dcfff2';g.font='bold 13px system-ui';g.fillText('射位 0'+(b.station+1),pt.x,pt.y-23);
+        }
+      }
+      if(b.time-b.lastShot<1.2){
+        const row=s.logs.at(-1),delta=Math.abs(row.residual).toFixed(1),side=row.residual>0?'右':'左';
+        const label='#'+row.id+'   '+(row.hit?'命中 · ':'')+side+'偏 '+delta+'°   /   '+(row.role==='test'?(row.assisted&&Math.abs(row.residual)<2?'合格':'待复核'):'已记录');
+        g.font='bold 13px system-ui';g.fillStyle='#081d2de6';g.fillRect(w*.5-106,h*.63,212,30);
+        g.fillStyle=row.hit?'#a1fede':'#ffda9d';g.fillText(label,w*.5,h*.63+20);
+      }
+    }
     const q=p(base.x,base.y,8),d=Math.hypot(base.x-u.x,base.y-u.y);
-    if(d<500&&q.d>30&&q.x>20&&q.x<w-20&&q.y>80&&q.y<h-80){g.strokeStyle='#a9c9b566';g.lineWidth=1;g.beginPath();g.ellipse(q.x,q.y,base.r*q.s,base.r*q.s*.32,0,0,7);g.stroke();if(d<180){g.fillStyle='#b7ccbb';g.strokeStyle='#0a161be6';g.lineWidth=3;g.strokeText('安全维修区',q.x,q.y+16);g.fillText('安全维修区',q.x,q.y+16);}}
+    if(!b.drill&&d<500&&q.d>30&&q.x>20&&q.x<w-20&&q.y>80&&q.y<h-80){g.strokeStyle='#a9c9b566';g.lineWidth=1;g.beginPath();g.ellipse(q.x,q.y,base.r*q.s,base.r*q.s*.32,0,0,7);g.stroke();if(d<180){g.fillStyle='#b7ccbb';g.strokeStyle='#0a161be6';g.lineWidth=3;g.strokeText('安全维修区',q.x,q.y+16);g.fillText('安全维修区',q.x,q.y+16);}}
     if(b.invulnerable>0&&b.invulnerable<.31){g.fillStyle='#ff725c16';g.fillRect(0,0,w,h);}
     g.restore();
   }
-  return {base,range,band,field,features,predict,coverageText,validation,progress,metres,fresh,battle,samples,coverage,loss,drift,available,aim,cycle,deploy,fire,tick,withdraw,train,set,canInstall,install,importTests,metrics,save,restore,brief,panel,chart,report,overlay};
+  return {instruction,base,range,band,field,features,predict,coverageText,validation,progress,metres,fresh,battle,samples,coverage,loss,drift,available,aim,cycle,deploy,fire,tick,withdraw,train,set,canInstall,install,importTests,metrics,save,restore,brief,panel,chart,report,overlay};
 })();
 if(typeof module!=='undefined')module.exports=ExoFireControl;

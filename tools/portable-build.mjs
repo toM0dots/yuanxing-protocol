@@ -76,7 +76,7 @@ function classic(file){
     case 'expedition.js':return edit(code,"images[k].src='assets/'+v","images[k].src=EchoPack.url('assets/'+v)");
     case 'exo-field-chart.js':return edit(code,"relief.src='assets/ui/field-relief.png'","relief.src=EchoPack.url('assets/ui/field-relief.png')");
     case 'exo-region-art.js':return edit(code,'thumbnail?image.thumb:image.src','EchoPack.url(thumbnail?image.thumb:image.src)');
-    case 'exo-survey-ui.js':case 'exo-story-map.js':case 'exo-fire-control.js':
+    case 'exo-survey-ui.js':case 'exo-story-map.js':
       return edit(code,/(src|href)="(assets\/[^"]+)"/g,(_,tag,p)=>tag+'="${EchoPack.url(\''+asset(p)+'\')}"');
     case 'exo-visuals.js':
       code=edit(code,/\$\{root\}([\w.-]+)/g,(_,p)=>"${EchoPack.url(root+'"+p+"')}");

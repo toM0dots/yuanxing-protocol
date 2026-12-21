@@ -74,11 +74,11 @@ const ExoWorld=(()=>{
  function navigatePath(u,points,target){if(cave||facility()||!points?.length||!target)return null;const path=[{x:u.x,y:u.y},...points].filter((p,i,a)=>!i||distance(p,a[i-1])>.1);activeRoute={destination:8,points:path,target:{...target},length:path.reduce((sum,p,i)=>sum+(i?distance(p,path[i-1]):0),0)};return activeRoute;}
  function cancelRoute(){activeRoute=null}
  function navigation(u){if(!activeRoute||cave||facility())return null;const target=activeRoute.target||surfaceCamps[activeRoute.destination],points=activeRoute.points;
-  if(distance(u,target)<(target.radius||150))return {target,arrived:true,remaining:0,next:target,route:activeRoute};
+  if(distance(u,target)<(target.radius||150))return {target,arrived:true,remaining:0,next:target,ahead:[target],route:activeRoute};
   let best=null;for(let i=1;i<points.length;i++){const p=projection(u,points[i-1],points[i]);if(!best||p.d<best.p.d)best={p,i}}
   if(!best)return null;let remain=distance(best.p,points[best.i]);for(let i=best.i+1;i<points.length;i++)remain+=distance(points[i-1],points[i]);
   let next=best.p;if(best.p.d<160){let look=training?.reserved(u.x,u.y,200)?60:240,start=best.p;for(let i=best.i;i<points.length;i++){const d=distance(start,points[i]);if(d>=look){next={x:start.x+(points[i].x-start.x)*look/d,y:start.y+(points[i].y-start.y)*look/d};break}look-=d;next=points[i];start=next}}
-  return {target,arrived:false,remaining:remain+best.p.d,next,offRoad:best.p.d>260,route:activeRoute};
+  return {target,arrived:false,remaining:remain+best.p.d,next,offRoad:best.p.d>260,get ahead(){return [best.p,...points.slice(best.i)]},route:activeRoute};
  }
  function inside(x,y,margin=0){return facility()?ExoFacilities.inside(x,y,margin):caveDistance(x,y)>margin}
  function edge(x,y){return (cave||facility())?caveDistance(x,y):Math.min(x-100,surfaceWidth-100-x,y-100,surfaceHeight-100-y)}

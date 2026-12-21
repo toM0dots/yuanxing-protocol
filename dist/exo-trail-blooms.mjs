@@ -78,6 +78,8 @@ export function createTrailBlooms(scene,world,paths){
       for(let i=0;i<3;i++){
         const x=a.x+(dx*s-dz*edge)/l+rand()*74-37;
         const z=a.y+(dz*s+dx*edge)/l+rand()*74-37;
+        if(typeof ExoTrainingGround!=='undefined'&&ExoTrainingGround.contains(x,z,40))continue;
+        if(typeof ExoStoryRoute!=='undefined'&&ExoStoryRoute.bay&&Math.hypot(ExoStoryRoute.bay.x-x,ExoStoryRoute.bay.y-z)<245)continue;
         if(world.roadDistance(x,z)<72||world.slope(x,z)>.55||world.structures.some(b=>Math.abs(b.x-x)<b.w*.5+48&&Math.abs(b.y-z)<b.d*.5+48))continue;
         const scale=.7+.65*rand();
         marker.position.set(x,world.elevation(x,z)-.5,z);

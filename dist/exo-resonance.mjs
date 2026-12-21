@@ -98,6 +98,7 @@ export function createResonance(scene,W,{route,guide,training,repair,sites=[],la
    const f=nearest(p,p.radius||100);
    return f?{...f,size:108,color:blue,quiet:true}:null;
   }
+  if(id==='stabilizer'&&p.hoist)return {...p,coreZ:W.elevation(p.x,p.y)+122,size:105,color:mint,quiet:true};
   if(id==='refuge'||id==='stabilizer'){
    // Old Lin's workbench, alongside the workshop door.
    const bench={x:4191,y:6460};

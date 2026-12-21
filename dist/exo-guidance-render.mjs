@@ -14,7 +14,7 @@ export function createRouteGuide(scene,W){
   if(now-at<100)return;at=now;
   material.opacity=reduced?.82:.77+.13*Math.cos(now*.003);
   ring.scale.setScalar(reduced?1:1+.055*Math.sin(now*.003));
-  const points=ExoGuidance.breadcrumbs(u,nav.route.points);arrows.count=points.length;
+  const points=ExoGuidance.breadcrumbs(u,nav.ahead||nav.route.points);arrows.count=points.length;
   points.forEach((p,i)=>{dummy.position.set(p.x,W.elevation(p.x,p.y)+18,p.y);dummy.rotation.set(0,p.angle,0);dummy.updateMatrix();arrows.setMatrixAt(i,dummy.matrix);});arrows.instanceMatrix.needsUpdate=true;
   ring.visible=Math.hypot(u.x-nav.target.x,u.y-nav.target.y)<650;
   ring.position.set(nav.target.x,W.elevation(nav.target.x,nav.target.y)+12,nav.target.y);

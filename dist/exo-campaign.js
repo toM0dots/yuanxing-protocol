@@ -11,7 +11,7 @@ const ExoCampaign = (() => {
     ['来的人不是救援队','抵达 K–09 维修间。老林需要一台能守住接驳口的机甲，陆寻则需要先修好瞄准系统。','field'],
     ['第七发为什么偏了','到维修间东南侧的接驳路，在不同距离和情况下试射。用自己的记录训练瞄准模型，再装进 EV–04。','field'],
     ['第一次用训练救人','守住维修附站，击败三台封锁道路的敌人。用安装后的新射击测试瞄准效果，这些记录不参与训练。','field'],
-    ['稳定架的代价','带着测试结果回到维修间，安装老林修好的稳定架。之后探索时，机甲恢复能量会更快。','field'],
+    ['稳定架的代价','老林把稳定架送到了北口吊装台。停到吊钩下，接入左臂。之后探索时，机甲恢复能量会更快。','field'],
     ['袖口上的名字','进入地下栖息站，认识一百二十六名幸存者与阿禾。','planned'],
     ['温室的红色警报','温室频繁误报，影响了大家的生计。用未参与训练的新数据测试识别模型，查清它是否可靠。','planned'],
     ['父亲留下的录音','阿禾交出梁述的记录仪，矿区调查开始。','planned'],
@@ -79,6 +79,7 @@ const ExoCampaign = (() => {
     const grounded = () => finitePoint(lastUnit)&&!lastUnit.flight;
     const at = p => grounded()&&finitePoint(p)&&distance(lastUnit,p)<=(p.radius||110);
     const atRefuge = () => lastInsideRefuge||at(places.refuge);
+    const atFitting = () => atRefuge()||!!places.bay&&at(places.bay);
     function save(){try{storage?.setItem(KEY,JSON.stringify({version:1,started,done,routeIndex,beacon,scanned,refugeReached,checkpoint:savedCheckpoint}));storageOK=!!storage;}catch{storageOK=false;}}
     function change(){revision++;save();}
     function advance(id){if(current()!==id)return false;done.push(id);lastMessage=episodes[done.length-1].title+' · 已记录';change();return true;}
@@ -135,6 +136,15 @@ const ExoCampaign = (() => {
           return Math.hypot(target.x-previousUnit.x-dx*t,target.y-previousUnit.y-dy*t)<=(target.radius||110);
         })();
         if(target&&(at(target)||crossed))passCheckpoint();
+        // Beyond the east lip, the two paint marks only describe a turn.
+        // A wide arc can clear the actual trench while missing a paint mark.
+        else if(places.bypass&&routeIndex>0&&lastUnit.y<places.bypass.minY-35){
+          const exit=places.route.at(-1);
+          if(at(exit)||lastUnit.x>places.bypass.maxX+25&&lastUnit.x<places.bypass.maxX+245&&
+             lastUnit.y>exit.y-70&&routeIndex<places.route.length-1){
+            routeIndex=places.route.length-(at(exit)?1:2);passCheckpoint();
+          }
+        }
       }
       // Any one message establishes the route. Later finds are optional and
       // should still appear in the journal. Never undo scans on a partial poll.
@@ -153,10 +163,11 @@ const ExoCampaign = (() => {
     function award(event) {
       const id=current();
       if(event==='crash-read'&&id==='crash'){start();return advance(id);}
+      if(event==='read-dispatch'&&id==='lamps'&&places.manifest&&at(places.manifest))return advance(id);
       if(event==='mother-memory'&&id==='mother'&&(!places.mother||at(places.mother)))return advance(id);
       if(event==='captain-memory'&&id==='captain'&&(!places.captain||at(places.captain)))return advance(id);
       if(event==='refuge-briefed'&&id==='refuge'&&refugeReached&&atRefuge())return advance(id);
-      if(event==='stabilizer-installed'&&id==='stabilizer'&&atRefuge()){stabilizer=true;return advance(id);}
+      if(event==='stabilizer-installed'&&id==='stabilizer'&&atFitting()){stabilizer=true;return advance(id);}
       return false;
     }
     function objective(){
@@ -170,17 +181,31 @@ const ExoCampaign = (() => {
         else label='沿青灯找警戒灯';
         instruction='旧图还说这条路能走。停在断口前的橙灯旁，按 E 调谐，听听谁还在值守。';
       }
-      if(id==='lamps'){const next=lampIds.findIndex(v=>!scanned.includes(v));point=places.lamps[next];label='沿青灯找留言';instruction='有人在撤离后回来换过电池。到任一座灯箱旁按 E 读一份留言，找出他们去了哪里。其余两份可以稍后再找。';}
+      if(id==='lamps'){let next=lampIds.findIndex(v=>!scanned.includes(v));
+        // A pilot who has already reached the next message can read that one.
+        if(grounded())for(let i=next+1;i<places.lamps.length;i++){
+          if(distance(lastUnit,places.lamps[i])+55<distance(lastUnit,places.lamps[next]))next=i;
+        }
+        point=places.lamps[next];label='沿青灯找留言';instruction='有人在撤离后回来换过电池。到任一座灯箱旁按 E 读一份留言，找出他们去了哪里。其余两份可以稍后再找。';}
+      if(id==='lamps'&&places.manifest&&grounded()&&distance(lastUnit,places.manifest)<distance(lastUnit,point)){
+        point=places.manifest;
+        instruction='休息点的空担架车上也夹着转运单。读这份副本就可以继续。';
+        label='查看担架车上的转运单';
+        if(at(point)){action='acknowledge';event='read-dispatch';}
+      }
       if(id==='mother'){action='acknowledge';event='mother-memory';label='停下查看合影';point=places.mother||null;if(point&&!at(point)){action='navigate';label='沿步道寻找休息点';}instruction=point&&!at(point)?'震动把侧袋里的照片抖了出来。前面有个休息点，去那儿把它捡起来。':'照片背面沾了点水。擦干净，还能看见角落里写的年份。';}
       if(id==='captain'){action='acknowledge';event='captain-memory';label='接通路边通话器';point=places.captain||null;if(point&&!at(point)){action='navigate';label='走到撤离通话点';}instruction=point&&!at(point)?'七个频道里有一个亮了。沿步道找找，信号来自一台倒在路边的通话器。':'指示灯在闪。通话器里夹着一小段舰队信号，接进驾驶舱听听。';}
-      if(id==='refuge'){point=places.refuge;instruction='沿撤离步道绕到高灯下，从机库南面接驳口找到老林。';if(refugeReached&&atRefuge()){action='acknowledge';event='refuge-briefed';label='和老林交谈';instruction='机库门边，有人用扳手指了指瞄准架。把引擎留着，让他听听。';}}
+      if(id==='refuge'){point=places.refuge;instruction='跟着白色担架标记绕过机库东墙。在南门高灯下找老林。';if(refugeReached&&atRefuge()){action='acknowledge';event='refuge-briefed';label='和老林交谈';instruction='机库门边，有人用扳手指了指瞄准架。把引擎留着，让他听听。';}}
       if(id==='model'||id==='defense'){
         point=places.range;action='fire';
         label=at(point)?'打开接驳坪终端':id==='model'?'沿维护路去试射':'返回接驳坪';
-        instruction=id==='model'?'接驳口外还有人等着进门。到东侧接驳坪，换位置试射至少 8 发。打偏的也能用。记录齐了，打开瞄准设置校准并安装辅助。':'让门外的人安全进站。击败三头重装猎脊兽，再核对近、中、远三段的新射击。每段要有一发开着辅助、偏差小于 2° 的记录。';
+        instruction=id==='model'?'沿维修车的双轨到东侧接驳坪。先在三条标线试射至少 8 发，把记录交给瞄准模型，打偏的也能用。':'让门外的人安全进站。击败三头重装猎脊兽，再核对近、中、远三段的新射击。每段要有一发开着辅助、偏差小于 2° 的记录。';
       }
       if(id==='defense'&&evidence.kills===3)instruction='通道已经安全，防卫结果会保留。到东侧接驳坪，打开辅助补齐缺少的距离。每段需要一发偏差小于 2° 的新记录。';
-      if(id==='stabilizer'){point=places.refuge;instruction='返回 K–09 维修间，安装老林修复的稳定架。安装后，能量恢复速度提高 10%。';if(atRefuge()){action='acknowledge';event='stabilizer-installed';label='安装稳定架 · 恢复动力';}}
+      if(id==='stabilizer'){
+        point=atRefuge()?places.refuge:places.bay||places.refuge;
+        instruction=point.hoist?'老林把最后一只轴承送到了接驳坪北口。沿双轨进吊装台，按 E 把稳定架接到左臂。':'在维修间装上老林修复的稳定架，能量恢复速度提高 10%。';
+        if(atFitting()){action='acknowledge';event='stabilizer-installed';label='安装稳定架 · 恢复动力';}}
       if(!id&&typeof ExoSystems!=='undefined'&&ExoSystems.objective())return {...ExoSystems.objective(),index:9,episode:9,done:done.length,total:beats.length,actComplete:true};
       if(!id&&typeof ExoFieldStory!=='undefined')return {...ExoFieldStory.objective(),index:9,episode:9,done:done.length,total:beats.length,actComplete:true};
       if(!id){action='explore';label='继续旅途';instruction='维修间的灯还亮着。带上探测车，沿维护路核对南侧的河岸与山路。';}
@@ -202,9 +227,9 @@ const ExoCampaign = (() => {
       }
       if(o.id==='lamps'){
         title='调查 '+name;
-        detail='断路已绕过 · 读一份灯下留言';
+        detail=o.point?.copy?'担架车上有副本 · 无需折返':'断路已绕过 · 读一份灯下留言';
       }
-      if(o.id==='mother')detail='留言 '+scanned.length+'/3 · 其余可稍后找';
+      if(o.id==='mother')detail='沿担架标记走 · 可选留言 '+scanned.length+'/3';
       if(o.id==='captain')detail='合影已收好 · 接听舰队呼叫';
       if(o.id==='refuge')detail='在机库南门和老林会合';
       if(o.action==='fire'){
@@ -212,7 +237,7 @@ const ExoCampaign = (() => {
         title=at(o.point)?'接入接驳坪终端':o.id==='model'?'去东侧接驳坪试射':evidence.kills===3?'去接驳坪补测':'守住东侧接驳坪';
         detail=p?(p.ready?p.hint:p.summary):'试射 '+evidence.samples+' 发 · 近、中、远各两发';
       }
-      if(o.id==='stabilizer')detail='接驳口安全 · 能量恢复将加快 10%';
+      if(o.id==='stabilizer')detail=o.point?.hoist?'北口双臂吊架 · 穿过后就是备件库':'接驳口安全 · 能量恢复将加快 10%';
       if(o.action==='acknowledge'&&o.id!=='crash')detail='已到达 · 按 E 或点按互动';
       if(lastUnit?.flight&&o.point&&!o.actComplete)detail='先在开阔处着陆，再靠近目标';
       return {title,detail};
@@ -223,7 +248,7 @@ const ExoCampaign = (() => {
         case 'crash':return '我敲了两下。岩壁后面也响了两下，后一下慢了半拍。';
         case 'route':return beacon==='reply'?'把短波多留了零点几秒，我听见了周师傅。他给我指了东边的路，我们约在门口见。':
           beacon==='single'?'只收到一声。我把录音带上，从东边绕过断口。地图还把那道裂缝标成了公路。':'旧图上那条路已经塌了。我沿青灯从东边绕了过去。';
-        case 'lamps':return '撤离的车已经开走了，还有人折回来给路灯换电池。我把灯下的留言收好了。';
+        case 'lamps':return !scanned.length?'我在空担架上找到转运单。有人划掉设备优先，给伤员留了位置。':'撤离的车已经开走了，还有人折回来给路灯换电池。我把灯下的留言收好了。';
         case 'mother':return '三年。妈拉钩的时候说的是三个地球年。照片背后的日历，跟了我十五年。';
         case 'captain':return '沈砚留话，让我把人带到有光的地方。录像定格在他抬手的那一刻。我也抬起了手。';
         case 'refuge':return '老林听出左臂在抖。门外还有人，连试射用的地方都是他临时腾出来的。';

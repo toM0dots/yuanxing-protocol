@@ -197,9 +197,9 @@ const ExoValley=(()=>{
       <button class="v-return" onclick="Exo.trackCampaign()">${campaign?.state.started?'返回主线任务':'开始主线冒险'}</button>
     </section>`;
   }
-  function landmarks(canvasCtx,u,scale){
+  function landmarks(canvasCtx,u,scale,guided=false){
     const g=canvasCtx;
-    const next=objective().id;
+    const next=guided?null:objective().id;
     for(const id of ids){
       const pt=points[id],x=(pt.x-u.x)*scale,y=(pt.y-u.y)*scale;
       if(Math.hypot(x,y)>133)continue;
@@ -240,7 +240,7 @@ const ExoValley=(()=>{
     return r;
   }
   let feedback='',feedbackEnd=0;
-  function updateHUD(u,b,now,current,detour=false){
+  function updateHUD(u,b,now,current,detour=false,guided=false){
     const row=$('v-thread'),alt=$('v-alt'),sonar=$('v-sonar');
     if(!row||!alt||!sonar)return;
     const hide=!active||ExoFieldStory.panelOpen||$('exo-survey-console')?.isConnected;
@@ -249,7 +249,7 @@ const ExoValley=(()=>{
     stamp=now;changed=false;
     const obj=objective(),marker=points[obj.id],neighbour=near(u);
     const complete=detour&&story.signed;
-    const visible=complete||marker&&(detour||d(u,marker)<(story.stage==='new'?690:1550));
+    const visible=complete||marker&&(detour||d(u,marker)<(guided?155:story.stage==='new'?690:1550));
     row.hidden=!visible;
     if(visible){
       const text=complete?'值班簿已签名　·　回看与返程':(detour?'':'支线　')+marker.name+'　'+Math.ceil(d(u,marker)/18)+' m';

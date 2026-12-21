@@ -60,9 +60,25 @@ const ExoTrainingGround = (() => {
     for(const k of ['minX','maxX'])fire.bounds[k]+=offset.x;for(const k of ['minY','maxY'])fire.bounds[k]+=offset.y;
     fire.name='K–09 · 东侧接驳坪';terminals[0].name='老林的接驳路校准点';
     for(const b of collisionBoxes)if(b.id.startsWith('range-')||b.id.startsWith('command-'))move(b);else if(b.id==='escape-pod')Object.assign(b,story.pod);
+    // Keep the maintenance shed outside all three south-facing camera rays.
+    fire.canopyShift=247;
+    shelter.x+=fire.canopyShift;
+    for(const b of collisionBoxes)if(b.id.startsWith('command-'))b.x+=fire.canopyShift;
+    fire.serviceApron={minX:shelter.x-182,maxX:shelter.x+182,minY:shelter.y-108,maxY:shelter.y+108};
     approach.splice(0,approach.length,...story.paths.find(p=>p.id==='defense').points);
     links.splice(0,links.length,approach,story.paths.find(p=>p.id==='south').points,[{x:4400,y:9770},{x:4660,y:9700},{x:5310,y:9630},{x:6080,y:9600},{x:6500,y:9700}]);
     Object.assign(bounds,{minX:650,maxX:6540,minY:5100,maxY:10350});
+  }
+  // Positions are relative to the service apron, in expedition units.
+  const locate=(x,y)=>({x:fire.base.x+x,y:fire.base.y+y});
+  fire.lanes=[
+    {label:'近距定标',tip:'观察炮口向哪边偏',pad:locate(-205,125),target:locate(-312,220),travel:0,rate:0,quota:2},
+    {label:'横移跟踪',tip:'比较往返时的偏差',pad:locate(-20,128),target:locate(-120,456),travel:72,rate:1.38,quota:3},
+    {label:'远距复核',tip:'看距离如何放大误差',pad:locate(160,160),target:locate(340,745),travel:49,rate:1.45,quota:3}
+  ];
+  if(story?.bay){
+    for(const side of [-1,1])collisionBoxes.push({id:'hoist-'+side,x:story.bay.x+side*195,y:story.bay.y,z:level,w:44,d:78,h:307});
+    collisionBoxes.push({id:'hoist-bridge',x:story.bay.x,y:story.bay.y,z:level+272,w:412,d:75,h:35});
   }
   const inside=(x,y,b,pad=0)=>x>=b.minX-pad&&x<=b.maxX+pad&&y>=b.minY-pad&&y<=b.maxY+pad;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -70,11 +86,11 @@ const ExoTrainingGround = (() => {
   function openingDistance(x,y){let distance=segmentDistance(x,y,campaign.pod,campaign.start);for(let i=1;i<campaign.approach.length;i++)distance=Math.min(distance,segmentDistance(x,y,campaign.approach[i-1],campaign.approach[i]));return distance;}
   function roadDistance(x,y){let distance=story?.roadDistance(x,y)??Infinity;for(const line of [[campaign.pod,campaign.start],campaign.approach,approach,...links])for(let i=1;i<line.length;i++)distance=Math.min(distance,segmentDistance(x,y,line[i-1],line[i]));return distance;}
   function contains(x,y,pad=0){return inside(x,y,fire.bounds,pad);}
-  function reserved(x,y,pad=0){if(!inside(x,y,bounds,150+pad))return false;return contains(x,y,pad)||roadDistance(x,y)<62+pad||Math.hypot(x-campaign.pod.x,y-campaign.pod.y)<130+pad||inside(x,y,campaign.trench,45+pad);}
+  function reserved(x,y,pad=0){if(!inside(x,y,bounds,150+pad))return false;return contains(x,y,pad)||fire.serviceApron&&inside(x,y,fire.serviceApron,pad)||roadDistance(x,y)<62+pad||Math.hypot(x-campaign.pod.x,y-campaign.pod.y)<130+pad||inside(x,y,campaign.trench,45+pad);}
   function elevation(x,y,base){
     if(!inside(x,y,bounds,150))return base;
     let weight=0;
-    for(const b of [fire.bounds]){const d=Math.max(b.minX-x,x-b.maxX,b.minY-y,y-b.maxY,0);weight=Math.max(weight,clamp(1-d/95,0,1));}
+    for(const b of fire.serviceApron?[fire.bounds,fire.serviceApron]:[fire.bounds]){const d=Math.max(b.minX-x,x-b.maxX,b.minY-y,y-b.maxY,0);weight=Math.max(weight,clamp(1-d/95,0,1));}
     weight=Math.max(weight,clamp(1-(roadDistance(x,y)-38)/65,0,1),clamp(1-(openingDistance(x,y)-campaign.approachWidth/2)/campaign.approachFeather,0,1),clamp(1-(Math.hypot(x-campaign.pod.x,y-campaign.pod.y)-60)/120,0,1));
     // Blend only outside the authored canyon mesh. The annex starts in its open basin.
     if(y<7190)weight*=clamp((y-7100)/90,0,1);

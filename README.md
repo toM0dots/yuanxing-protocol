@@ -4,6 +4,16 @@
 
 A science-fiction exploration game with AI learning missions. Anyone can play from the link without an account or invitation.
 
+## The evacuation trail in v119
+
+[Play v119](https://tom0dots.github.io/yuanxing-protocol/?v=119). Follow the damaged power line around the east lip of the washout. The oxygen cart, stretcher markings and field radio lead to K–09. Reading one lamp message is enough. If you reach the rest stop first, inspect the transfer order on the cart. Its copy gives no credit for unvisited lamps.
+
+At the firing terminal, press E or tap the prompt. In guided practice, hold F or the fire button to take two shots at the fixed target and three each at the moving targets. Press E or tap the movement control for the next position, or drive into its lit circle. Shots use measured angles, including misses. The workshop compares the original and recalculated error for each distance. Only new assisted shots count toward validation. Winning the defense preserves that victory, even if one distance still needs a test.
+
+The installation lift is directly north of the range, on the way to the depot. The original workshop remains an installation point for returning pilots. The southern trail leaves the depot to the west.
+
+Run `node tests/route-v119.cjs` to exercise the first-act handoff, the range, live defense, validation, the camera and the new route.
+
 ## Frame pacing in v118
 
 [Play with the frame meter](https://tom0dots.github.io/yuanxing-protocol/?v=118&fps=1). The optional readout shows the rolling frame rate, the 95th percentile frame interval and the actual WebGL drawing buffer. It samples up to 120 rendered gameplay intervals. Pausing or switching resolution starts a fresh sample. The default link keeps the field interface unchanged.

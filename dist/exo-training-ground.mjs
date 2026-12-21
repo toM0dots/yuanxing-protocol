@@ -55,17 +55,20 @@ export function createTrainingGround(scene,world,data=globalThis.ExoTrainingGrou
   function panel(x,y,w,d,c=concrete,kind=4){box(x,y,Z-5,w,d,7,0x938a77,3);box(x,y,Z+2.1,w-3,d-3,.3,c,kind);floorSurfaces.push({x:x+offset.x,y:y+offset.y,w,d,height:Z+2,rotation:0},{x:x+offset.x,y:y+offset.y,w:w-3,d:d-3,height:Z+2.4,rotation:0});}
   function frame(x,y,w,d,color){for(const side of [-1,1]){line({x:x-w/2,y:y+side*d/2},{x:x+w/2,y:y+side*d/2},4,color);line({x:x+side*w/2,y:y-d/2},{x:x+side*w/2,y:y+d/2},4,color);}}
 
-  const labels=[['K–09 / MAINTENANCE','老林的维修附站'],['SALVAGED FIRING APRON','旧装卸坪 · 瞄准校准'],['VALLEY ACCESS','沿旧路进入河谷'],['FIELD NOTES','把路上的发现记下来'],['CHECK THE GROUND','旧地图不一定可靠'],['ROAD LOST / KEEP RIGHT','前方断路 · 沿青灯绕行'],['BACKSTOP / KEEP CLEAR','射击方向 → 拦截墙'],['OLD LIN / SERVICE BAY','先测量，再让机甲学习'],['LIGHT TRAIL / K–09','青灯主路 · 前往维修间'],['SIDE PATH / REJOINS','琥珀支路 · 会回到主路'],['EVACUATION REST','撤离休息点 · 遗物仍在'],['EAST APPROACH','东侧接驳路 · 校准与守卫']];
+  const labels=[['K–09 / MAINTENANCE','老林的维修附站'],['SALVAGED FIRING APRON','旧装卸坪 · 瞄准校准'],['VALLEY ACCESS','沿旧路进入河谷'],['FIELD NOTES','把路上的发现记下来'],['CHECK THE GROUND','旧地图不一定可靠'],['ROAD LOST / KEEP RIGHT','前方断路 · 沿青灯绕行'],['BACKSTOP / KEEP CLEAR','南侧拦弹墙   /   禁止通行'],['OLD LIN / SERVICE BAY','先测量，再让机甲学习'],['LIGHT TRAIL / K–09','青灯主路 · 前往维修间'],['SIDE PATH / REJOINS','琥珀支路 · 会回到主路'],['EVACUATION REST','撤离休息点 · 遗物仍在'],['EAST APPROACH','东侧接驳路 · 校准与守卫'],
+    ['01   /   ZERO','近距定标　　02 发'],['02   /   TRACK','横移跟踪　　03 发'],['03   /   RANGE','远距复核　　03 发'],
+    ['K–09   /   NORTH LIFT','北口吊装台　　↑ 备件库'],['EVAC   /   BREATH','供氧换瓶点　　沿灯上行'],
+    ['EVAC   /   SIGNAL','接力台　　前往休息点'],['RELAY   /   K–09','撤离登记　　转往维修间'],['SOUTH   /   RELAY','南线河谷　　沿车辙下行']];
   let atlas;
   if(typeof document!=='undefined'){
-    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=2048;const g=canvas.getContext('2d');
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128*labels.length;const g=canvas.getContext('2d');
     for(let i=0;i<labels.length;i++){const y=i*128;g.fillStyle='#18282e';g.fillRect(0,y,1024,128);g.fillStyle=i===4||i===5?'#dca66a':'#90dbcd';g.fillRect(0,y,12,128);g.font='500 25px monospace';g.fillText(labels[i][0],40,y+39);g.fillStyle='#e6e8d7';g.font='500 42px sans-serif';g.fillText(labels[i][1],38,y+99);}
     atlas=new T.CanvasTexture(canvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
   }else {atlas=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);atlas.needsUpdate=true;}
   const signMaterial=new T.MeshStandardMaterial({map:atlas,roughness:.8,metalness:.08,emissive:0x111c1a,emissiveIntensity:.15,side:T.DoubleSide});
   function sign(x,y,z,w,index,faceNorth=true){
     const h=w/8,g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setY(i,1-(index+1)/16+uv.getY(i)/16);
+    for(let i=0;i<uv.count;i++)uv.setY(i,1-(index+1)/labels.length+uv.getY(i)/labels.length);
     g.rotateY(faceNorth?Math.PI:0);g.translate(x+offset.x,z+h/2,y+offset.y);signGeometry.push(g);
     // Keep the entire five-unit backing behind the printed face. A one-unit
     // offset buried the text plane 1.5 units inside its opaque backing.
@@ -78,20 +81,70 @@ export function createTrainingGround(scene,world,data=globalThis.ExoTrainingGrou
 
   // The firing direction points away from the inhabited canyon and is enclosed
   // by a tall sacrificial backstop. Open northern apron is the only firing entry.
-  for(const x of [3500,3780,4060]){
-    groundTrack([{x:x-24,y:7515},{x:x+13,y:7850},{x:x-9,y:8320}],160);
-    panel(x,7790,122,108,0x777d77,5);
+  // The recessed rails correspond one-to-one to the sensors and moving carriages.
+  // Flush inserts keep the entire apron usable during the gate fight.
+  offset={x:0,y:0};
+  const ink=0x243642,chrome=0xb1bbb9,ochre=0xdd884a,ice=0x78e7d6;
+  const annulus=(x,y,z,r,t,col,kind=8,from=0,arc=Math.PI*2)=>
+    b.add(new T.RingGeometry(r-t,r,Math.max(6,Math.ceil(arc*6)),1,from,arc),[x,z,y],[1,1,1],col,[-Math.PI/2,0,0],kind);
+  const stripes=(x,y,z,span)=>{
+    for(let n=-span;n<=span;n++)box(x+10*n,y,z,4.6,11,.6,n%2?ink:ochre,8,-.45);
+  };
+  for(const [i,l] of (data.fire.lanes||[]).entries()){
+    const {pad:p,target:t}=l,{x,y}=p,span=l.travel+37;
+    const dx=t.x-x,dy=t.y-y,d=Math.hypot(dx,dy),axis=(along,cross=0)=>({x:x+(dx*along-dy*cross)/d,y:y+(dy*along+dx*cross)/d});
+    groundTrack([p,t],81);
+    // Segmented launch collars. The luminous breaks point along each test axis.
+    panel(x,y,137,136,0x788783,5);
+    b.cylinder([x,Z+3.15,y],[64,1.2,64],ink,[0,0,0],5);
+    b.cylinder([x,Z+4,y],[49,1,49],0x82918b,[0,0,0],0);
+    annulus(x,y,Z+4.8,61,1.4,chrome);
+    annulus(x,y,Z+4.9,47,2,ink);
+    annulus(x,y,Z+5,30,1.4,paint);
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6;
+      annulus(x,y,Z+5.2,57,5,k%3?chrome:ice,k%3?8:2,a+.055,Math.PI/6-.11);
+      box(x+41*Math.sin(a),y+41*Math.cos(a),Z+4.7,2.2,k%3?4:8,.55,paint,8,a);
+    }
+    stripes(x,y-62,Z+5.1,3);
+    for(const side of [-1,1]){
+      for(const j of [-1,1])box(x+side*60,y+j*56,Z+2.6,6,14,2,steel);
+      line(axis(70,side*13),axis(84),4,ochre,Z+5);
+      for(let j=95;j<d-28;j+=49)line(axis(j,side*27),axis(Math.min(d-23,j+22),side*27),2.5,paint,Z+2.2);
+    }
+    // Track shoes, staggered copper service bars, warning paint and end stops.
+    box(t.x,t.y,Z-.6,span*2+20,41,2.8,ink,5);
+    for(let j=-span+8;j<span;j+=14)box(t.x+j,t.y,Z+2.3,5,36,1.3,0x5d686b,0);
+    for(const side of [-1,1]){
+      box(t.x,t.y+side*12,Z+3.7,span*2,4,2.1,chrome);
+      box(t.x,t.y+side*6,Z+3.8,span*2,2.4,1.7,ochre);
+      box(t.x+side*span,t.y,Z+2.5,12,40,10,dark);
+      box(t.x+side*span,t.y,Z+12.6,8,33,2.4,ochre,8);
+      box(t.x+side*span,t.y-21,Z+6,9,3,5,ice,2);
+    }
+    const sx=i===0?5407:i===1?5407:6252,sy=t.y-5;
+    if(data.fire.offset){
+      // Cantilevered lane count on the safety fence, with a matching set of luminous bars.
+      const ax=sx+(i===2?26:-26);
+      box(ax,sy,Z+56,14,16,115,ink);beam([ax,sy,Z+105],[sx,sy,Z+148],5,steel);
+      sign(sx,sy-14,Z+144,157,12+i);
+      for(let k=0;k<=i;k++)box(sx+(k-i*.5)*20,sy-11,Z+132,14,6,5,ice,2);
+    }
   }
-  for(const [y,color] of [[7790,cyan],[8020,amber],[8240,paint]]){
-    for(const x of [3500,3780,4060])line({x:x-48,y},{x:x+48,y},3,color);
-    for(const x of [3385,4190])post(x,y,color,38);
-  }
+  offset=fireOffset;
+
   for(const wall of localBoxes.filter(v=>v.id.startsWith('range-'))){
     box(wall.x,wall.y,wall.z,wall.w,wall.d,wall.h,wall.id==='range-backstop'?0xa9a18f:0xb1a99a,3);
     if(wall.id==='range-backstop'){
       for(let x=3345;x<4240;x+=84){box(x,wall.y-24,Z+8,65,9,159,dark);box(x,wall.y-30,Z+20,54,4,135,0x8c9695);box(x,wall.y+28,Z,18,75,150,steel);for(const z of [Z+32,Z+122])for(const dx of [-19,19])b.cylinder([x+dx,z,wall.y-33],[2.5,2,2.5],0xb4b5a8,[Math.PI/2,0,0]);}
       box(wall.x,wall.y,Z+wall.h,wall.w+28,62,14,dark);
-      sign(3780,8356,Z+151,490,6);
+      sign(3780,8336,Z+148,430,6);
+      for(let k=-4;k<=4;k++){
+        const x=3780+k*94;
+        box(x,8343,Z+122,74,5,5,k%2?amber:cyan,2);
+        box(x,8345,Z+50,68,6,9,ink);
+        for(const side of [-1,1])beam([x+side*34,8350,Z+66],[x,8350,Z+107],2.7,steel);
+      }
     }else{
       box(wall.x,wall.y,Z+wall.h,27,wall.d+8,10,dark);
       for(let y=7610;y<8390;y+=125){box(wall.x,y,Z,32,24,wall.h+9,steel);box(wall.x+(wall.id==='range-west'?11:-11),y,Z+78,4,26,7,amber,2);}
@@ -112,16 +165,14 @@ export function createTrainingGround(scene,world,data=globalThis.ExoTrainingGrou
       box(edge,y+33,Z+50,2.5,44,27,0x7c898a);
     }
   }
-  // Survey rails show the intended target area without introducing static fake enemies.
-  for(const [px,py] of data.fire.layouts){
-    const x=px-fireOffset.x,y=py-fireOffset.y;
-    line({x:x-50,y:y+24},{x:x+50,y:y+24},8,0x202c2e);
-    for(const dx of [-48,48])box(x+dx,y+24,Z,9,22,10,steel);
-  }
+
 
   // Sheltered calibration bench, service conduit, lockers and radio antenna.
+  const shift=data.fire.canopyShift||0;
+  offset={x:fireOffset.x+shift,y:fireOffset.y};
   panel(4000,7500,350,180,0xadb0a5,5);
-  for(const {x,y} of localBoxes.filter(v=>v.id.startsWith('command-post-'))){
+  for(const {x:worldX,y} of localBoxes.filter(v=>v.id.startsWith('command-post-'))){
+    const x=worldX-shift;
     box(x,y,Z,17,17,170,steel);box(x,y,Z,36,36,8,dark);beam([x,y,Z+125],[x+(x<4000?36:-36),y,Z+170],4,dark);
   }
   box(4000,7500,Z+170,340,165,16,dark);
@@ -189,13 +240,167 @@ export function createTrainingGround(scene,world,data=globalThis.ExoTrainingGrou
     prop(belongings,'bag_open',-20,15,44,35,30,-.5);prop(belongings,'oxygen_fallen',-56,-20,65,28,30,.6);prop(belongings,'cot',60,10,50,93,50,.3);prop(belongings,'coat',20,61,42,47,12,.85);
     prop(lookout,'chair_turned',-25,10,50,48,76,-.95,'coat');prop(lookout,'cup',18,23,12,12,15,.18);prop(lookout,'case_closed',22,-20,44,30,28,.3);
     prop(cargo,'rack',-45,0,110,80,115,.13,'oxygen');prop(cargo,'cases_left',60,45,78,64,65,-.42);prop(cargo,'cloth',30,110,62,58,14,.3);
-    for(const p of [S.lamps[0],S.lamps[1],S.captain]){const z=world.elevation(p.x+80,p.y+52);sign(p.x+80,p.y+52,z+53,140,9,false);box(p.x+80,p.y+56,z,5,5,57,steel);}
+    // The first act follows the same rescue crew. Shattered fairing -> abandoned
+    // air cart -> marked cable bypass -> empty stretcher -> receiver -> freight bay.
+    const cross=(x,y,z)=>{
+      box(x,y,z,10,28,1.4,0xebe6d3,8);box(x,y,z+.12,28,10,1.4,0xebe6d3,8);
+    };
+    const cart=(x,y,empty=false)=>{
+      const h=world.elevation(x,y);
+      box(x,y,h+10,46,82,7,ink);
+      for(const a of [-1,1]){
+        box(x+21*a,y,h+17,5,88,6,chrome);
+        for(const c of [-1,1])b.cylinder([x+22*a,h+10,y+c*29],[10,7,10],ink,[0,0,Math.PI/2]);
+        if(!empty){
+          b.cylinder([x+9*a,h+26,y],[8,56,8],chrome,[Math.PI/2,0,0]);
+          b.cylinder([x+9*a,h+26,y-31],[4,9,4],ochre,[Math.PI/2,0,0]);
+        }
+        beam([x+a*19,y+38,h+15],[x+a*19,y+52,h+38],2.5,steel);
+      }
+      beam([x-19,y+52,h+38],[x+19,y+52,h+38],2,steel);
+      box(x,y+10,h+(empty?17:33),36,34,3,0xb65335,8);
+      cross(x,y+10,h+(empty?20:36));
+    };
+    const medallion=(x,y)=>{
+      const z=world.elevation(x,y);
+      box(x,y,z+1,37,44,1.3,0xb75437,8);
+      cross(x,y,z+2.6);
+    };
+    const ridge=S.approach[1],z=world.elevation(ridge.x-93,ridge.y+74);
+    for(let j=0;j<3;j++){
+      const x=ridge.x-88-j*12,y=ridge.y+48+j*23;
+      b.box([x,z+18,y],[86-j*9,8,21],j===0?ochre:steel,[.06,-.4,.38]);
+      beam([x-33,y,z+12],[x-28,y-25,z+49-j*7],3,dark);
+    }
+    prop(S.approach[2],'case_open',-107,39,49,42,35,.3);
+    cart(S.approach[3].x+109,S.approach[3].y+42);
+    prop(S.approach[3],'oxygen_fallen',142,-21,73,27,25,-.7);
+    medallion(2495,8068);
+    // Conduit sheared at the lip. A paired run on the right can be traced around the break.
+    for(const side of [-1,1]){
+      const y=cy+side*61;
+      beam([3620,y+side*104,Z+7],[3620,y,Z+6],5,steel);
+      beam([3620,y,Z+6],[3631,y-side*24,Z-45],4,ochre);
+      beam([3831,y+side*30,Z+5],[3831,cy,Z+6],3.5,ink);
+      beam([3838,y+side*30,Z+5],[3838,cy,Z+6],2,ice);
+      for(let k=0;k<3;k++){
+        const x=3786+41*k,yy=y+side*41;
+        line({x:x-10*side,y:yy-10},{x:x+4*side,y:yy},4,paint,Z+3);
+        line({x:x-10*side,y:yy+10},{x:x+4*side,y:yy},4,paint,Z+3);
+      }
+    }
+    // Stretcher tags stay on the through road, never the optional amber loops.
+    for(const id of ['lights','memories','defense','hoist','supply','south']){
+      const path=S.paths.find(p=>p.id===id);if(!path)continue;
+      const points=path.points;
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],q=points[i],dx=q.x-a.x,dy=q.y-a.y,d=Math.hypot(dx,dy);
+        const p=(t,side)=>({x:a.x+(dx*t-dy*side)/d,y:a.y+(dy*t+dx*side)/d});
+        if(id==='lights'||id==='memories'){
+          const tag=p(.49*d,51);medallion(tag.x,tag.y);continue;
+        }
+        if(id==='south'&&i>2)break;
+        if(d<90)continue;
+        const width=id==='hoist'?4:3;
+        for(const side of [-1,1])line(p(2,side*33),p(d-2,side*33),width,id==='hoist'?ochre:0x887463,Z+2.3);
+        for(let n=78;n<d-25;n+=175){
+          for(const side of [-1,1])line(p(n-12,14*side),p(n+1,0),4,id==='supply'?ochre:paint,Z+2.6);
+        }
+      }
+    }
+    if(S.manifest){
+      const {x,y}=S.manifest;
+      cart(x-31,y+43,true);
+      const surface=world.elevation(x-31,y+43);
+      box(x-32,y+27,surface+19,24,17,1.3,0xffecbf,8,-.24);
+      box(x-32,y+22,surface+20.5,12,2,1,ink,8,-.24);
+    }
+    prop(S.lamps[0],'rack',91,-62,68,50,85,.18,'oxygen');
+    prop(S.lamps[1],'receiver',-76,-50,54,43,75,.25);
+    // Twin cantilever hoists keep the view through to the depot door open.
+    if(S.bay){
+      const {x,y}=S.bay;
+      for(const side of [-1,1]){
+        const xx=x+side*195;
+        box(xx,y,Z,44,78,20,dark,3);
+        box(xx,y,Z+20,28,51,254,ink);
+        for(const dy of [-21,21]){
+          box(xx,y+dy,Z+24,32,10,254,steel);
+          box(xx,y+dy*1.31,Z+35,9,2,172,ice,2);
+          beam([xx,y+dy,Z+212],[x+side*119,y+dy,Z+289],6,chrome);
+          beam([xx,y+dy,Z+13],[xx+side*44,y+dy,Z+146],5,ochre);
+          beam([xx+side*44,y+dy,Z+146],[xx,y+dy,Z+211],5,steel);
+          box(xx+side*44,y+dy,Z+138,14,14,15,ink);
+        }
+        for(const dz of [31,99,212,258])box(xx,y,Z+dz,36,59,8,ochre);
+        box(x+side*152,y,Z+276,145,68,23,ink);
+        box(x+side*152,y,Z+298,150,71,9,ochre);
+        box(x+side*133,y,Z+274,78,72,4,chrome);
+        box(x+side*132,y,Z+257,42,59,17,steel);
+        for(const dy of [-11,11])beam([x+side*132,y+dy,Z+257],[x+side*132,y+dy,Z+160],2.3,ink);
+        box(x+side*132,y,Z+151,20,39,14,ochre);
+        box(x+side*132,y+21,Z+154,14,3,5,ice,2);
+        stripes(x+side*86,y+58,Z+3,2);
+        annulus(x,y,Z+3,80,4,ochre,8,side>0?.13:Math.PI+.13,Math.PI-.26);
+        annulus(x,y,Z+3.2,64,2.5,ice,2,side>0?.13:Math.PI+.13,Math.PI-.26);
+      }
+      box(x,y,Z+278,185,54,22,ink);
+      box(x,y,Z+299,188,49,8,chrome);
+      sign(x,y+43,Z+275,265,15,false);
+      const fork=S.junction;
+      sign(fork.x-103,fork.y-68,Z+104,174,19,false);
+      box(fork.x-103,fork.y-74,Z,7,8,108,steel);
+    }
+
+    for(const [i,p] of [S.lamps[0],S.lamps[1],S.captain].entries()){
+      const x=p.x+102,y=p.y+74,h=world.elevation(x,y);
+      sign(x,y,h+79,171,16+i,false);box(x,y-5,h,7,8,81,steel);
+    }
     sign(S.mother.x-78,S.mother.y-34,world.elevation(S.mother.x-78,S.mother.y-34)+55,170,10,false);
     sign(S.refuge.x+130,S.refuge.y+130,world.elevation(S.refuge.x+130,S.refuge.y+130)+62,190,11,false);
   }
   const architecture=b.finish();architecture.name='Batched annex architecture';root.add(architecture,lamps.finish());
   if(trackGeometry.length){const merged=mergeGeometries(trackGeometry);trackGeometry.forEach(g=>g.dispose());const tracks=new T.Mesh(merged,trackMaterial);tracks.name='Dust-worn service tracks';tracks.receiveShadow=true;root.add(tracks);}
   if(signGeometry.length){const merged=mergeGeometries(signGeometry);signGeometry.forEach(g=>g.dispose());const signs=new T.Mesh(merged,signMaterial);signs.name='K09 wayfinding atlas';root.add(signs);}
+  // Each sled is a single batched mesh with a second, unlit face for the active sensor.
+  const devices=new T.Group();devices.name='K09 / optical carriages';devices.visible=false;
+  const activeMaterial=new T.MeshBasicMaterial({color:0x6bffe5,toneMapped:false});
+  const hitMaterial=new T.MeshBasicMaterial({color:0xfff7d5,toneMapped:false});
+  const glass=new T.MeshBasicMaterial({color:0xffba59,toneMapped:false});
+  const marker=new T.Mesh(new T.RingGeometry(57,61,56).rotateX(-Math.PI/2),activeMaterial);
+  devices.add(marker);
+  const rig=createCampusBuilder(materials);
+  const slab=(x,z,y,w,h,d,c)=>rig.box([x,z,y],[w,h,d],c);
+  const disk=(z,y,r,thick,col)=>rig.cylinder([0,z,y],[r,thick,r],col,[Math.PI/2,0,0]);
+  slab(0,11,0,63,10,29,ink);slab(0,18,0,46,6,22,chrome);
+  slab(0,37,0,17,37,13,dark);slab(0,34,-7,7,26,2,ochre);
+  for(const side of [-1,1]){
+    rig.beam([side*21,17,0],[side*4,46,0],2,chrome);
+    slab(side*27,15,0,8,14,20,ochre);
+    slab(side*31,70,0,9,33,11,ink);
+    slab(side*32,70,-6,5,22,3,ochre);
+    slab(side*14,96,0,5,11,6,chrome);
+  }
+  for(const [y,r,col]of [[1,30,ink],[-5,27,chrome],[-8,24,ink],[-10,19,ochre],[-12,16,0x172a34],[-14,10,paint],[-16,7,ink]])disk(70,y,r,4,col);
+  const prototype=rig.finish(),face=new T.Mesh(new T.RingGeometry(21.5,23.6,36).rotateY(Math.PI),glass);
+  face.position.set(0,70,-14);prototype.add(face);
+  const center=new T.Mesh(new T.CircleGeometry(5.4,20).rotateY(Math.PI),glass);
+  center.position.set(0,70,-18.2);prototype.add(center);
+  const sleds=[0,1,2].map(i=>{const group=i?prototype.clone():prototype;devices.add(group);return group;});
+  root.add(devices);
+  function updateDrill(o){
+    const state=o?.fireCourse,battle=state?.active&&state.phase==='field'&&state.battle;
+    devices.visible=!!battle?.drill;
+    if(!devices.visible)return;
+    marker.visible=!!battle.pad&&!battle.finishAt;
+    if(marker.visible)marker.position.set(battle.pad.x,Z+5.8,battle.pad.y);
+    for(const e of battle.enemies){
+      const obj=sleds[e.id],lit=e.id===battle.target,impact=Math.max(0,((e.flash||0)-battle.time)/.32);
+      obj.rotation.x=o.reduced?0:Math.sin(impact*Math.PI)*.09;
+      obj.position.set(e.x,Z,e.y);
+      for(const m of obj.children)if(m.material===glass||m.material===activeMaterial||m.material===hitMaterial)m.material=impact>.35?hitMaterial:lit?activeMaterial:glass;
+    }
+  }
   let visible=null;
-  return {root,materials,surfaceHeight,update(o){const unit=o?.unit||o;const next=!!unit&&!world.cave&&unit.x>1000&&unit.x<6600&&unit.y>4800&&unit.y<11900;if(next!==visible){root.visible=next;visible=next;}},dispose(){scene.remove(root);lamps.dispose();root.traverse(o=>o.geometry?.dispose());materials.forEach(m=>m.dispose());trackMaterial.dispose();signMaterial.dispose();atlas.dispose();}};
+  return {root,materials,surfaceHeight,update(o){updateDrill(o);const unit=o?.unit||o;const next=!!unit&&!world.cave&&unit.x>1000&&unit.x<6600&&unit.y>4800&&unit.y<11900;if(next!==visible){root.visible=next;visible=next;}},dispose(){scene.remove(root);glass.dispose();hitMaterial.dispose();activeMaterial.dispose();lamps.dispose();root.traverse(o=>o.geometry?.dispose());materials.forEach(m=>m.dispose());trackMaterial.dispose();signMaterial.dispose();atlas.dispose();}};
 }

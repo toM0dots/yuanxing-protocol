@@ -48,7 +48,14 @@ const ExoDepotData=(()=>{
   {id:'tow:cable',kind:'cable',name:'牵引索',material:'metal',physics:'fixed',mass:2,radius:2,location:'stowed',ends:[],state:{rewired:true,powered:false}}
  ];}
  const access=[[5350,7580],[5680,7510],[5980,7460],[5960,7300],[5680,7300],[5660,6740],[5770,6740],[6100,6740],[6220,6740],[6280,6670],[6510,6650]].map(([x,y])=>({x,y}));
- function route(from,to){const nearest=p=>access.reduce((a,b,i)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(access[a].x-p.x,access[a].y-p.y)?i:a,0);let a=nearest(from),b=nearest(to),prefix=[from];if(Math.hypot(from.x-access[a].x,from.y-access[a].y)>400){a=0;prefix=typeof ExoStoryRoute!=='undefined'?ExoStoryRoute.route(from,access[0])||[from,access[0]]:[from,access[0]];}const steps=[];for(let i=a;i!==b;i+=a<b?1:-1)steps.push(access[i]);steps.push(access[b]);return [...prefix,...steps,to].filter((p,i,all)=>!i||Math.hypot(p.x-all[i-1].x,p.y-all[i-1].y)>.1);}
+ function route(from,to){
+  // The hoist connects straight to the gate. Routing through access[0]
+  // would send pilots back across the ramp they just defended.
+  if(typeof ExoStoryRoute!=='undefined'&&ExoStoryRoute.bay&&to.x===entry.x&&to.y===entry.y){
+   const lane=ExoStoryRoute.route(from,entry);
+   if(lane?.length)return lane;
+  }
+  const nearest=p=>access.reduce((a,b,i)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(access[a].x-p.x,access[a].y-p.y)?i:a,0);let a=nearest(from),b=nearest(to),prefix=[from];if(Math.hypot(from.x-access[a].x,from.y-access[a].y)>400){a=0;prefix=typeof ExoStoryRoute!=='undefined'?ExoStoryRoute.route(from,access[0])||[from,access[0]]:[from,access[0]];}const steps=[];for(let i=a;i!==b;i+=a<b?1:-1)steps.push(access[i]);steps.push(access[b]);return [...prefix,...steps,to].filter((p,i,all)=>!i||Math.hypot(p.x-all[i-1].x,p.y-all[i-1].y)>.1);}
  const workLanes=[[5660,7040,120,690],[5780,7420,360,140],[6280,6610,180,340],[6080,6470,150,580],[5770,6610,140,420],[6510,6540,170,330]];
  function reserved(x,y,pad=0){return workLanes.some(([cx,cy,w,d])=>Math.abs(x-cx)<w/2+pad&&Math.abs(y-cy)<d/2+pad);}
  function elevation(x,y,base){

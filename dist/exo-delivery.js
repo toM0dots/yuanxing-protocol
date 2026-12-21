@@ -83,11 +83,12 @@ const ExoDelivery=(()=>{
    ExoFieldStory.cue(...lamps[id],{essential:true});
    if(id==='trail:k09:2')ExoFieldStory.cue('陆寻','两盏灯都修好了。签完工单，末班车已经走了十九分钟。',{essential:true});
  }
- function scene(id){
+ function scene(id,place){
+   if(id==='lamps'){readLamp('trail:k09:1');return;}
    ExoFieldStory.clear(null,true);
    ExoFieldStory.say(id);
    // At the refuge, Lin is the person doing the work, not a second radio call.
-   if(id==='refuge'||id==='stabilizer'){
+   if(id==='refuge'||id==='stabilizer'&&(!place||Math.hypot(place.x-4195,place.y-6480)<400)){
      ExoValleyActors.interact(ExoValley.actors,'lin');
      follow('lin');
    }

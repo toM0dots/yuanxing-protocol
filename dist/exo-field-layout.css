@@ -508,6 +508,7 @@ body.q-on .exo #exo-field .hud-stack #campaign-hud:before,.exo #exo-field .hud-s
 .trail-base{stroke:#163d4e92;stroke-width:10}
 .trail-plot .road{stroke:#c2ebcd;stroke-width:4}
 .trail-plot .branch{stroke:#ffd591;stroke-width:4;stroke-dasharray:8 9}
+.trail-plot [data-route-line]:not(.selected){display:none}
 .trail-plot .selected{stroke-width:7;stroke:#9dffee;stroke-dasharray:none}
 .trail-plot .branch.selected{stroke:#ffe697}
 .trail-plot text{font:600 25px var(--exo-ui);fill:#fffbee;paint-order:stroke;stroke:#154055;stroke-width:5;stroke-linejoin:round}

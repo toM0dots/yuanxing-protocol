@@ -4,7 +4,7 @@ const ExoGuidance=(()=>{
  const REACH=160,NOTICE=440;
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const names={relay:'断帆山 · 中继天线',homeward:'K–09 · 回程',crash:'迫降驾驶舱',route:'断路警戒灯',lamps:'青灯林道',mother:'撤离休息点 · 旧合影',captain:'撤离通话点 · 通话器',refuge:'K–09 · 老林',model:'东侧接驳坪',defense:'东侧接驳坪',stabilizer:'K–09 · 稳定架'};
- function name(o){if(o?.id==='route'&&o.point?.name)return o.point.name;if(o?.id==='lamps'&&o.point&&typeof ExoGreenTrail!=='undefined'){const r=ExoGreenTrail.records.find(r=>distance(r,o.point)<5);if(r)return r.name;}return names[o?.id]||o?.point?.name||o?.title||'沿途灯标';}
+ function name(o){if(o?.point?.copy)return o.point.name;if(o?.id==='route'&&o.point?.name)return o.point.name;if(o?.id==='lamps'&&o.point&&typeof ExoGreenTrail!=='undefined'){const r=ExoGreenTrail.records.find(r=>distance(r,o.point)<5);if(r)return r.name;}return names[o?.id]||o?.point?.name||o?.title||'沿途灯标';}
  function clear(u,p,world){return !world.cave&&!world.interior&&!u.flight&&(!world.structuresBlocked?.({...u,z:world.elevation(u.x,u.y)+70},{...p,z:world.elevation(p.x,p.y)+45}))&&(typeof ExoCanyonV2==='undefined'||!ExoCanyonV2.blocked(u,p));}
  const waylightCache=new WeakMap();
  function waylights(world){
@@ -41,9 +41,9 @@ const ExoGuidance=(()=>{
   const station=typeof ExoTrainingGround!=='undefined'?ExoTrainingGround.near(u):null;
   if(station){
    const main=station.id==='fire'&&o?.action==='fire';
-   add('station',station,main?(o.id==='defense'?'继续接驳坪防卫':'接入瞄准训练'):station.name,main?'主线 · 老林的工位':'沿途工具',main?0:7,{station});
+   if(!o?.point?.hoist||distance(u,station)<42)add('station',station,main?(o.id==='defense'?'继续接驳坪防卫':'接入瞄准训练'):station.name,main?'主线 · 老林的工位':'沿途工具',main?0:7,{station});
   }
-  for(const lamp of waylights(world))if(nearby(u,lamp))add('lamp',lamp,'查看'+lamp.name,lamp.side?'琥珀支路 · 会绕回主路':'青灯主路 · 指向下一处故事地点',10,{lamp});
+  for(const lamp of waylights(world))if(nearby(u,lamp)&&(!o?.point||!lamp.path||distance(u,lamp)<60))add('lamp',lamp,'查看'+lamp.name,lamp.side?'琥珀支路 · 会绕回主路':'青灯主路 · 指向下一处故事地点',10,{lamp});
   const score=p=>p.priority<=2?-1000+p.priority*100+p.d:p.d+p.priority*3;
   return list.sort((a,b)=>score(a)-score(b))[0]||null;
  }

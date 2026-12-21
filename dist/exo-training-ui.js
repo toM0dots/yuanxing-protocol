@@ -2,7 +2,7 @@
 const ExoTrainingUI = (() => {
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const info={
-    fire:{number:'01',code:'FIRE CONTROL',name:'瞄准训练',eyebrow:'第 7 集 · 老林的工位',tag:'练好瞄准，守住机库',brief:'老林把机库东侧的接驳坪腾了出来。路上还有人，先把迫降时震歪的炮口校准。近处打准了，远处也得试。',purpose:'靶场面向南侧拦弹墙，西侧留有安全通道。射击、维修和测试都能在这里完成。',steps:[['记录每次射击','换几个距离和位置开火，记录磁场、目标移动和高低差对瞄准的影响。'],['教机甲修正偏差','回到工位，用射击记录训练模型。误差足够小，就能安装瞄准辅助。'],['再出发，看看准不准','安装后重新出击。新射击只用于独立测试，不会自动加入训练。']]},
+    fire:{number:'01',code:'FIRE CONTROL',name:'瞄准训练',eyebrow:'第 7 集 · 老林的工位',tag:'练好瞄准，守住机库',brief:'老林把机库东侧的接驳坪腾了出来。路上还有人，先把迫降时震歪的炮口校准。三处射位共八发。你负责开火，老林把偏差记下来。',purpose:'朝南面对拦弹墙，从右往左换位。射击、维修和测试都能在这里完成。',steps:[['记录每次射击','换几个距离和位置开火，记录磁场、目标移动和高低差对瞄准的影响。'],['教机甲修正偏差','回到工位，用射击记录训练模型。误差足够小，就能安装瞄准辅助。'],['再出发，看看准不准','安装后重新出击。新射击只用于独立测试，不会自动加入训练。']]},
     terrain:{number:'02',code:'FIELD NOTES',name:'地形勘测',eyebrow:'K–09 · 为撤离队探路',tag:'先探路，再放心出发',brief:'沿断脊河谷勘测河岸、陡坡和洞口。机甲留在稳固路面，让探测车先试，再用沿途记录学会判断，减少装甲损伤。',purpose:'先收集六处真实地形的通行结果，再继续前往四段未参与学习的新路线，检查判断是否可靠。',steps:[['试走六种地形','沿青灯找到观察点，派出探测车。记录地面承重、坡度、抓地力，以及能否通过。'],['学会判断哪条路安全','用测量结果训练决策树，看看它根据什么决定通过或绕行。'],['试试四段新路线','继续在河谷寻找四段未参与训练的路，边走边检查规则。桥面和青灯绕行路始终可走。']]}
   };
   const normalize=kind=>kind==='terrain'?'terrain':'fire';
@@ -16,7 +16,40 @@ const ExoTrainingUI = (() => {
     if(kind==='fire')return {label:s.active?'正在校准瞄准':s.installed?'瞄准辅助已安装':s.logs?.length?'射击记录已保存':'准备好就出发',detail:s.logs?.length?`${s.logs.filter(p=>p.role==='train').length} 条训练记录`:'先去靶场，记录几次射击',done:false};
     return {label:s.active?'沿途勘测中':s.rows?.length?'测量结果已保存':'准备好就出发',detail:`已测地形 ${s.rows?.length||0} / 6 · 新路线测试 ${s.checks?.filter(p=>p.correct).length||0} / 4`,done:false};
   }
+  function rangeDiagram(lanes,counts={}){
+    // Same south-facing sightline as the cockpit. Numbers run from right to left.
+    const x=p=>340-(p.x-ExoTrainingGround.fire.base.x)*.72,y=p=>205-(p.y-ExoTrainingGround.fire.base.y-125)*.277;
+    return `<svg class="k09-plate" viewBox="0 0 680 278" role="img" aria-label="朝南看，沿青色标线从右向左依次试射近靶、横移靶和远靶">
+      <defs><pattern id="k09-squares" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#90c9cb" opacity=".15"/></pattern></defs>
+      <rect width="680" height="278" rx="6" fill="#091c27"/><rect width="680" height="278" fill="url(#k09-squares)"/>
+      <path d="M12 212V12H668V212M18 18H662" fill="none" stroke="#4c707a" stroke-width="2"/>
+      <text x="652" y="42" text-anchor="end" font-size="13" fill="#a5c4ca" letter-spacing="2">S ↑  /  K–09</text>
+      <polyline points="${lanes.map(l=>x(l.pad)+','+y(l.pad)).join(' ')}" fill="none" stroke="#80f4de" stroke-width="2" stroke-dasharray="5 4"/>
+      ${lanes.map(({pad,target,travel,quota,label},i)=>{
+        const tx=x(target),ty=y(target),px=x(pad),py=y(pad),r=Math.max(18,travel*.72);
+        const n=Math.min(quota,counts[['near','mid','far'][i]]||0);
+        return `<path d="M${px} ${py} L${tx} ${ty}" stroke="#8cd4d0" opacity=".7" stroke-dasharray="3 4"/>
+          <g transform="translate(${tx} ${ty})" stroke="#f2b673" fill="#122532"><path d="M-${r} -4v8m0-4h${2*r}m0-4v8" fill="none" stroke-width="2"/><circle r="13"/><circle r="8"/><circle r="3" fill="#ffd69c"/></g>
+          <text x="${tx+(i===0?-24:r+10)}" y="${ty+5}" fill="#fdd8a8" font-size="15" text-anchor="${i===0?'end':'start'}">${(Math.hypot(target.x-pad.x,target.y-pad.y)/18).toFixed(1)} m</text>
+          <g transform="translate(${px} ${py})"><circle r="20" fill="#153844" stroke="#71c9c2"/><circle r="16" fill="${n===quota?'#afedba':'#89e4d6'}"/><text text-anchor="middle" y="5" font-size="15" font-weight="bold" fill="#0a2631">0${i+1}</text></g>
+          <text x="${px}" y="247" text-anchor="middle" fill="#d4e9e7" font-size="16">${label}</text>
+          ${Array.from({length:quota},(_,j)=>`<rect x="${px+(j-(quota-1)/2)*14-5}" y="257" width="10" height="4" fill="${j<n?'#8ff5dc':'#587883'}"/>`).join('')}`;
+      }).join('')}</svg>`;
+  }
+  function lesson(s){
+    const c=ExoFireControl.coverage(s);
+    return `<div class="fc-panel k09-lesson">
+      <div class="fc-eyebrow">K–09　 /　八发定标</div>
+      <h2>让每一发打得更准</h2>
+      <p>「担架车快到接驳口了。先对着近靶打两发。别忙着调准星，我得知道这门炮偏向哪边。」</p>
+      <div class="k09-start"><button class="primary" onclick="${c.ready?'Exo.courseWorkshop()':"closeModal();Exo.courseDeploy('drill')"}">${c.ready?'用记录校准':c.count?'继续分段试射':'进入 01 号射位'} →</button><button onclick="closeModal();Exo.courseDeploy()">直接实战</button>${c.count?'<button onclick="Exo.courseWorkshop()">瞄准设置</button>':''}</div>
+      ${rangeDiagram(ExoTrainingGround.fire.lanes,c)}
+      <p class="k09-key">按住 <b>F</b> 或开火键。打偏也会记录。按 <b>E</b> 或点「移入青圈」换位，也可以自己驾驶。</p>
+      <p>近靶两发，两个移动靶各三发。用记录校准后，再去守住接驳口。</p>
+    </div>`;
+  }
   function schematic(kind='fire',unit=null){
+    if(kind==='fire'&&ExoTrainingGround.fire?.lanes)return rangeDiagram(ExoTrainingGround.fire.lanes);
     if(kind==='terrain'&&typeof ExoTerrainWildsUI!=='undefined')return ExoTerrainWildsUI.schematic(unit);
     const G=ExoTrainingGround,b=G.bounds,scale=Math.min(692/(b.maxY-b.minY),286/(b.maxX-b.minX));
     // North points left; long campus axis remains readable in landscape and on phones.
@@ -33,7 +66,7 @@ const ExoTrainingUI = (() => {
     kind=normalize(kind);const i=info[kind],s=stateObject(states[kind]),st=status(kind,s),G=ExoTrainingGround;
     const terminal=G.terminals.find(t=>t.id===kind),surface=typeof ExoWorld==='undefined'||!ExoWorld.cave,near=!!unit&&surface&&!unit.flight&&Math.hypot(unit.x-terminal.x,unit.y-terminal.y)<terminal.r,canBegin=near||!!s.active;
     const action=canBegin?(kind==='terrain'?(s.active?'继续收集数据':'开始练习'):(s.active?'继续瞄准训练':s.completed&&!st.done?'继续校验':'看看怎么练')):'前往练习工位';
-    return `<div class="tg-dossier" data-training="${kind}"><nav class="tg-tabs" aria-label="选择练习">${Object.keys(info).map(key=>`<button ${key===kind?'aria-current="page"':''} onclick="Exo.visitTraining('${key}')">${info[key].name}</button>`).join('')}</nav><header class="tg-header"><div><span class="tg-eyebrow">${i.eyebrow}</span><h2>${i.name}</h2></div><span class="tg-status ${st.done?'complete':''}"><i></i>${st.label}</span></header><p class="tg-brief">${i.brief}</p><section class="tg-launch"><div><strong>${st.detail}</strong><span>${s.active?'进度已保存，随时可以继续':near?'已抵达工位':'沿维护路到达工位，就能开始'}</span></div><button class="primary" onclick="Exo.${canBegin?'beginTraining':'navigateTraining'}('${kind}')">${action} <span aria-hidden="true">→</span></button></section><figure class="tg-map-frame">${schematic(kind,surface?unit:null)}<figcaption><span><i></i> 维护通道</span><span><i class="sample"></i> 训练区</span><span><i class="validation"></i> 独立测试</span><span><i class="player"></i> 你的位置</span></figcaption></figure><ol class="tg-steps">${i.steps.map(([title,copy],n)=>`<li><span>0${n+1}</span><div><h3>${title}</h3><p>${copy}</p></div></li>`).join('')}</ol>${kind==='terrain'&&typeof ExoTerrainWildsUI!=='undefined'?ExoTerrainWildsUI.teaser(s):''}<details class="tg-shuttle"><summary>想快一点到达？</summary><p>搭乘接驳车直接到工位，已有记录和模型都会保留。</p><button onclick="Exo.transferTraining('${kind}')">直接到${kind==='fire'?'瞄准':'驾驶'}工位 ↗</button></details></div>`;
+    return `<div class="tg-dossier" data-training="${kind}"><nav class="tg-tabs" aria-label="选择练习">${Object.keys(info).map(key=>`<button ${key===kind?'aria-current="page"':''} onclick="Exo.visitTraining('${key}')">${info[key].name}</button>`).join('')}</nav><header class="tg-header"><div><span class="tg-eyebrow">${i.eyebrow}</span><h2>${i.name}</h2></div><span class="tg-status ${st.done?'complete':''}"><i></i>${st.label}</span></header><p class="tg-brief">${i.brief}</p><section class="tg-launch"><div><strong>${st.detail}</strong><span>${s.active?'进度已保存，随时可以继续':near?'已抵达工位':'沿双轨到接驳坪，就能开始'}</span></div><button class="primary" onclick="Exo.${canBegin?'beginTraining':'navigateTraining'}('${kind}')">${action} <span aria-hidden="true">→</span></button></section><figure class="tg-map-frame">${schematic(kind,surface?unit:null)}${kind==='fire'?'<figcaption>从右向左　01 近靶两发　·　02 横移三发　·　03 远靶三发</figcaption>':'<figcaption><span><i></i> 维护通道</span><span><i class="sample"></i> 训练区</span><span><i class="validation"></i> 独立测试</span><span><i class="player"></i> 你的位置</span></figcaption>'}</figure><ol class="tg-steps">${i.steps.map(([title,copy],n)=>`<li><span>0${n+1}</span><div><h3>${title}</h3><p>${copy}</p></div></li>`).join('')}</ol>${kind==='terrain'&&typeof ExoTerrainWildsUI!=='undefined'?ExoTerrainWildsUI.teaser(s):''}<details class="tg-shuttle"><summary>想快一点到达？</summary><p>搭乘接驳车直接到工位，已有记录和模型都会保留。</p><button onclick="Exo.transferTraining('${kind}')">直接到${kind==='fire'?'瞄准':'驾驶'}工位 ↗</button></details></div>`;
   }
   function summary(states={}){
     return `<section class="tg-summary"><header><span class="tg-eyebrow">K–09 · 边走边学</span><h3>修好机甲，继续探路。</h3><p>老林的维修间是旅途中的歇脚处。东侧接驳坪能校准受损炮口。沿维护路继续向南，就要靠沿途观察判断哪段路还能走。</p></header><div class="tg-summary-sites">${Object.keys(info).map(key=>{const i=info[key],s=status(key,states[key]);return `<button onclick="Exo.visitTraining('${key}')"><span class="tg-summary-number">${key==='fire'?'瞄':'路'}</span><span><strong>${key==='fire'?'维修间 · 校准瞄准':'南部河谷 · 沿途勘测'}</strong><em>${s.detail}</em></span><span class="tg-summary-arrow" aria-hidden="true">→</span></button>`;}).join('')}</div></section>`;
@@ -51,6 +84,6 @@ const ExoTrainingUI = (() => {
     }
     ctx.restore();
   }
-  return {panel,summary,schematic,status,overlay};
+  return {lesson,panel,summary,schematic,status,overlay};
 })();
 if(typeof module!=='undefined')module.exports=ExoTrainingUI;
