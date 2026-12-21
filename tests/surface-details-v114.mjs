@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict';
 import * as T from '../dist/assets/ev01/three.module.mjs';
-import {createTrailField,scannedMaterial} from '../dist/exo-world-details.mjs?v=20261219-living114';
+import {readFileSync} from 'node:fs';
 import {createSurfaceDetails} from '../dist/exo-surface-details.mjs';
 import {createBiomes} from '../dist/exo-biomes.mjs';
 import harness from './expedition-harness.cjs';
+
+// The weather uniform lives on the shared module. Resolve the production
+// import including its cache key, and catch mismatched keys in either path.
+function worldDetailsURL(filename){
+ const url=new URL('../dist/'+filename,import.meta.url);
+ const path=readFileSync(url,'utf8').match(/from\s*['"](\.\/exo-world-details\.mjs(?:\?[^'"]+)?)['"]/);
+ assert(path,filename+' should import the shared terrain material');
+ return new URL(path[1],url).href;
+}
+const details=worldDetailsURL('exo-surface-details.mjs');
+assert.equal(details,worldDetailsURL('exo-premium.mjs'));
+const {createTrailField,scannedMaterial}=await import(details);
 
 const h=harness(),world=h.run('ExoWorld'),route=h.run('ExoStoryRoute');
 const {start,paths}=route,scene=new T.Scene();
