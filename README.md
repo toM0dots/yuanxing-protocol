@@ -4,6 +4,16 @@
 
 A science-fiction exploration game with AI learning missions. Anyone can play from the link without an account or invitation.
 
+## East Branch · v120
+
+[Play the expedition](https://tom0dots.github.io/yuanxing-protocol/?v=120). Choose **沿途工具 → 试玩东支井** for a separate practice save. In the campaign, restore the relay and calibrate all six beacons. An active delivery keeps its route home. The last beacon and 沿途工具 also connect directly to the rover.
+
+- **16–20** Inspect pixel patches, compare two Sobel filters and label four training photographs. Test a nearest-neighbour classifier on ten shifted camera frames, then recover the converter.
+- **21–24** Set a one-time valve reward, try different exploration rates and inspect learned Q values. The rover must reach the second door with the valve open within 16 moves. A collapse blocks its own successful route.
+- **25** Challenge a possible echo twice. Teach a local assistant to queue two dispatches and keep the identities unconfirmed. Review and sign the result. No messages leave the game.
+
+Run `node tests/east-v120.cjs` to check the lesson models, both choices, progress recovery and practice isolation.
+
 ## The evacuation trail in v119
 
 [Play v119](https://tom0dots.github.io/yuanxing-protocol/?v=119). Follow the damaged power line around the east lip of the washout. The oxygen cart, stretcher markings and field radio lead to K–09. Reading one lamp message is enough. If you reach the rest stop first, inspect the transfer order on the cart. Its copy gives no credit for unvisited lamps.

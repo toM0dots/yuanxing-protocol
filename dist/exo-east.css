@@ -1,0 +1,94 @@
+/* East branch telemetry. Scoped to the remote console and its two entry points. */
+#modal:has(#east-console){
+ width:min(1010px,97vw);max-width:97vw;max-height:96dvh;height:auto;padding:0;overflow:auto;
+ background:#091622;color:#edf8f6;border:1px solid #52747e;border-radius:12px;box-shadow:0 22px 94px #000b;
+}
+#modal:has(#east-console) .modalhead{display:none}
+#modal:has(#east-console)::backdrop{background:#020912b8}
+#east-console{font:15px/1.6 system-ui,sans-serif;text-align:left;letter-spacing:.01em;background:radial-gradient(ellipse at 70% 0,#173141,#091622 65%);padding:18px 25px 12px}
+#east-console *{box-sizing:border-box}
+#east-console header,#east-console footer,.east-launch,#east-console nav,#east-console .east-row,#east-console .east-meter,#east-console .east-signal{display:flex;align-items:center;gap:9px}
+#east-console header,#east-console footer,.east-launch,#east-console .east-meter{justify-content:space-between}
+#east-console header{padding-bottom:13px;border-bottom:1px solid #34525f}
+#east-console h2,#east-console h3{color:#f4fbf8;font-weight:650;line-height:1.35;letter-spacing:.035em;margin:0}
+#east-console h2{font-size:25px}
+#east-console h3{font-size:21px}
+#east-console small,.east-launch small{color:#7edccc;font-size:12px;letter-spacing:.13em;font-weight:600;display:block;line-height:1.6}
+#east-console nav span{font-size:13px;letter-spacing:.03em;padding:7px 12px;color:#8da6b4;border-bottom:2px solid #34525f}
+#east-console nav .now{color:#fbd39a;border-color:#f4be74}
+#east-console nav .past{color:#8ceedd}
+#east-console .east-work{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:25px;padding:15px 0}
+#east-console article,#east-console aside{display:grid;min-width:0;gap:10px;align-content:center;position:static;background:none;width:auto;height:auto;margin:0;padding:0;border:0;text-align:left}
+#east-console article{background:#07121d99;padding:13px 17px;border-radius:8px;border:1px solid #304756}
+#east-console p{font-size:14px;line-height:1.65;color:#c0d1db;margin:0;letter-spacing:.02em}
+#east-console button,.east-launch button,#modal .east-launch button,#exo-survey-console .east-launch button{display:inline-flex;align-items:center;justify-content:center;color:#edf7fa;border:1px solid #496371;border-radius:6px;box-shadow:none;line-height:1.35;padding:8px 11px;min-height:38px;min-width:0;font-size:14px;font-weight:580;letter-spacing:.02em;cursor:pointer;background:#193143;margin:0;transition:background-color .18s}
+#east-console .east-row button{flex:1;white-space:nowrap}
+#east-console button:hover:not(:disabled),#east-console button[aria-pressed=true]{color:#baf9ed;border-color:#68dac7;background:#1b494d}
+#east-console button.east-main,.east-launch button,#modal .east-launch button,#exo-survey-console .east-launch button{background:#f5c17c;border-color:#f4bf71;color:#11202b;font-weight:700}
+#east-console button:focus-visible,.east-launch button:focus-visible{outline:2px solid white;outline-offset:3px}
+#east-console button:disabled{opacity:.44;cursor:default}
+#east-console .east-rule{border-top:1px solid #39515c}
+#east-console .east-cameras{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+#east-console .east-cameras button{width:100%}
+#east-console .east-image{display:block;background:#050c12;max-height:clamp(155px,26vh,248px);width:100%;aspect-ratio:1;height:auto;margin:5px auto;overflow:hidden}
+#east-console .east-image[onclick]{cursor:crosshair;width:auto;max-width:100%}
+#east-console .east-math{display:flex;align-items:center;justify-content:center;gap:11px;color:#9fb8c6;font:14px ui-monospace,monospace}
+#east-console .east-math b{width:52px;font-size:19px;color:#ffce8b}
+#east-console .east-kernel{display:grid;grid-template-columns:repeat(3,31px);gap:2px;color:#ccf4f0;font-size:13px;text-align:center;line-height:18px}
+#east-console .east-kernel span{background:#193343;border-radius:2px}
+#east-console .east-meter{color:#9db9c4;font-size:13px;flex-wrap:wrap;line-height:1.45}
+#east-console .east-meter b{font-weight:550;color:#c6e8e6;font-variant-numeric:tabular-nums}
+#east-console .east-note,#east-console .east-success{color:#ffe2b3;background:#302c28;border-left:3px solid #e1ae63;padding:10px 14px;font-size:14px}
+#east-console .east-success{background:#133337;color:#a3f5e6;border-color:#78ded2}
+#east-console .east-test{display:flex;gap:6px}
+#east-console .east-test i{flex:1;color:#ffab89;text-align:center;font-style:normal;background:#40292b}
+#east-console .east-test .hit{background:#163732;color:#94edd2}
+#east-console .east-map,#east-console .east-bore{width:100%;height:auto;display:block;border-radius:4px}
+#east-console .east-map{max-height:40vh}
+#east-console footer{padding-top:10px;justify-content:flex-end}
+#east-console footer>:first-child{margin-right:auto}
+#east-console footer button{font-size:13px;background:transparent;color:#a6c2ca;padding:6px 10px;min-height:31px;border-color:transparent}
+#east-console footer button:last-child{border-color:#5b7580;color:white}
+#east-console .east-stack{display:grid;gap:10px}
+#east-console .east-pulses{display:flex;flex:1;align-items:center;gap:12px;font-variant-numeric:tabular-nums;min-height:45px;padding:10px 15px;background:#142837;border-radius:5px;font-size:14px;color:#d8f8f2}
+#east-console .east-pulses i{display:block;width:34px;height:6px;background:#46616e;border-radius:4px}
+#east-console .east-pulses i.long,#east-console .east-pulses i.short{background:#75e7d2;animation:east-ping .5s both}
+#east-console .east-pulses i.short{width:10px;height:10px}
+#east-console .east-pulses span{margin-left:auto}
+#east-console .east-flash{animation:east-ping 2.2s ease-in-out alternate infinite}
+@keyframes east-ping{from{opacity:.32}to{opacity:1}}
+.east-launch,#modal .east-launch,#exo-survey-console .east-launch{display:flex;flex-wrap:wrap;background:linear-gradient(106deg,#0f2633 42%,#214450);padding:15px 18px;color:#eefbf9;border-radius:8px;margin:0 0 16px;border:1px solid #476770;gap:10px;text-align:left}
+.east-launch strong,.east-launch span{display:block;margin:3px 0;color:#e6f6f5;font-size:18px}
+.east-launch span{color:#bed5da;font-size:13px}
+#exo-survey-console .east-launch{padding:10px;margin:5px 0}
+#exo-survey-console .east-launch span,#exo-survey-console .east-launch small{display:none}
+@media(max-height:750px) and (min-width:761px){
+ #east-console{padding:12px 20px 10px}
+ #east-console .east-work{padding:10px 0;gap:20px}
+ #east-console header{padding-bottom:7px}
+ #east-console .east-image{max-height:24vh}
+ #east-console article,#east-console aside{gap:8px}
+}
+@media(max-width:760px){
+ #east-console{padding:14px}
+ #east-console header{flex-wrap:wrap}
+ #east-console nav{width:100%;justify-content:space-between;gap:3px}
+ #east-console nav span{font-size:11px;padding:4px 2px}
+ #east-console .east-work{grid-template-columns:1fr;gap:18px}
+ #east-console article{padding:10px}
+ #east-console h2{font-size:22px}
+ #east-console h3{font-size:18px}
+ #east-console .east-math{gap:6px}
+ #east-console .east-kernel{grid-template-columns:repeat(3,25px);font-size:11px}
+ #east-console .east-row{gap:5px}
+ #east-console .east-row button,#east-console footer button{font-size:13px;padding:7px 5px;min-height:40px}
+ #east-console .east-meter{font-size:12px}
+ #east-console .east-note{position:sticky;bottom:0;z-index:2}
+}
+@media(prefers-reduced-motion:reduce){#east-console *{animation:none!important;transition:none!important}}
+#east-console .east-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#east-console .east-actions button{font-size:13px;font-variant-numeric:tabular-nums}
+#east-console .east-ledger{display:grid;grid-template-columns:1fr 1.6fr 26px;gap:7px;align-items:center;font-size:13px;padding:9px;background:#142837;border-radius:4px}
+#east-console .east-ledger span{color:#bad9d9}
+#east-console .east-ledger em{color:#ffca7b}
+#east-console .east-actions button:last-child{grid-column:1/-1}

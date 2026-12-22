@@ -218,6 +218,7 @@ const ExoCampaign = (() => {
     // Keep one objective under the map. ExoHUD owns road distance, which may
     // be longer than the straight line to the objective on a switchback.
     function step(o){
+      if(o.action==='east')return {title:o.title,detail:'点击任务栏接入探车 · 无需折返'};
       const name=typeof ExoGuidance!=='undefined'?ExoGuidance.name(o):o.point?.name||o.title;
       let title=o.point?'前往 '+name:o.title,detail='';
       if(o.action==='acknowledge'||o.action==='listen')title=o.label;
@@ -259,7 +260,7 @@ const ExoCampaign = (() => {
     }
     function panel(){
       const o=objective(),{detail}=step(o);
-      const mark=o.actComplete?(o.id==='depot'?'东侧补给':'南线通讯'):'第一幕 · '+String(o.episode).padStart(2,'0')+' / 09';
+      const mark=o.action==='east'?'东支井 · 第二道风门':o.actComplete?(o.id==='depot'?'东侧补给':'南线通讯'):'第一幕 · '+String(o.episode).padStart(2,'0')+' / 09';
       const next=o.action==='fire'&&detail!==evidence.progress?.hint?evidence.progress?.hint:'';
       return '<div class="campaign-panel"><section class="campaign-hero"><div class="campaign-kicker">随行笔记 / 回声之下　'+mark+'</div><h2>'+escape(o.title)+'</h2><p>'+escape(o.instruction)+'</p>'+
         (detail?'<div class="mission-step">'+escape(detail)+(next?'　'+escape(next):'')+'</div>':'')+button(o)+'</section>'+

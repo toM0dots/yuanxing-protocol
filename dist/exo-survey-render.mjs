@@ -10,6 +10,24 @@ export function createSurveyWorld(scene,W,S,maps={}){
  const box=(x,y,z,m,p,a,b,c)=>mesh(new T.BoxGeometry(x,y,z),m,p,a,b,c);
  const tube=(r,h,m,p,x,y,z)=>mesh(new T.CylinderGeometry(r,r,h,8),m,p,x,y,z);
  const group=(x,y,name)=>{const g=new T.Group();g.name=name;g.position.set(x,W.elevation(x,y),y);root.add(g);return g;};
+ // The rover waits under the last mast. During the expedition the dock empties,
+ // its powered lead lights up and the selected transmission changes the beacon.
+ const dock=new T.Group(),vehicle=new T.Group(),airLamp=new T.Group(),orbitLamp=new T.Group();
+ const ochre=mat(0xe79e42,.5);
+ dock.position.set(4,4,-72);dock.add(vehicle,airLamp,orbitLamp);
+ box(104,6,60,steel,dock,0,0,0);
+ for(const x of [-43,43])box(4,3,55,ochre,dock,x,4,0);
+ box(70,14,39,ochre,vehicle,0,20,0);
+ box(36,8,33,steel,vehicle,-6,31,0);
+ for(const z of [-22,22])for(const x of [-24,0,24]){
+   tube(11,8,dark,vehicle,x,13,z).rotation.x=Math.PI/2;
+   tube(6,10,steel,vehicle,x,13,z).rotation.x=Math.PI/2;
+ }
+ tube(2,20,dark,vehicle,9,44,0);
+ box(19,9,18,ochre,vehicle,12,55,0);box(1,6,11,glow,vehicle,22,55,0);
+ for(const z of [-25,25])box(74,3,3,glow,airLamp,0,6,z);
+ tube(3,62,steel,dock,-48,34,-17);
+ for(let i=0;i<3;i++)tube(6,4,glow,orbitLamp,-48,65+i*8,-17);
  const towers=S.sites.map(s=>{
   const g=group(s.x-78,s.y+35,s.name),h=210+s.id%3*28;
   box(84,9,70,dark,g,0,5,0);for(const x of [-24,24]){tube(3,h,steel,g,x,h/2,0);const brace=tube(2.2,h*.75,dark,g,0,h*.45,0);brace.rotation.z=(x<0?1:-1)*.30;}
@@ -19,6 +37,7 @@ export function createSurveyWorld(scene,W,S,maps={}){
   box(39,56,25,dark,g,55,28,-15);box(31,19,2,steel,g,55,44,-29);box(22,5,2,glow,crown,55,44,-31);
   box(50,18,36,dark,g,22,12,49);const lid=new T.Group();lid.position.set(22,22,67);g.add(lid);box(50,3,36,cloth,lid,0,0,-18);const supply=new T.Group();supply.position.set(22,24,49);g.add(supply);if(s.cargo==='filter'){const item=tube(6,28,steel,supply,0,3,0);item.rotation.z=Math.PI/2;}else if(s.cargo==='valve')mesh(new T.TorusGeometry(10,3,6,12),steel,supply,0,3,0);else if(s.cargo==='berths')for(const x of [-12,12])box(3,7,29,steel,supply,x,0,0);
   const cable=mesh(new T.TorusGeometry(21,1.4,4,20,Math.PI*1.7),dark,g,36,5,-16);cable.rotation.x=Math.PI/2;
+  if(s.id===5)g.add(dock);
   const b=batchRigidModel(g);batches.push(b);return {root:g,crown,lid,supply,b,id:s.id};
  });
  const yard=group(4240,6535,'K–09 / a place to return to');
@@ -37,9 +56,11 @@ export function createSurveyWorld(scene,W,S,maps={}){
  const sleeping=new T.Group();yard.add(sleeping);sleeping.position.set(-10,W.elevation(4230,6645)-yard.position.y,110);
  const canopy=box(180,4,115,cloth,sleeping,0,98,0);canopy.rotation.z=-.05;for(const x of [-80,80])for(const z of [-46,46])tube(1.8,95,steel,sleeping,x,47,z);
  for(let i=0;i<2;i++){const bed=new T.Group();sleeping.add(bed);bed.position.set(i*85-42,0,i*12);bed.rotation.y=(i?-.09:.15);box(61,5,100,dark,bed,0,18,0);box(55,5,90,cloth,bed,0,23,0);box(30,6,19,steel,bed,-3,28,-30);for(const x of [-24,24])for(const z of [-40,40])tube(1.8,17,steel,bed,x,9,z);box(22,27,15,dark,bed,36,14,36);tube(3.5,7,steel,bed,36,31,34);const body=mesh(new T.CapsuleGeometry(9,43,4,8),cloth,bed,0,33,8);body.rotation.x=Math.PI/2;mesh(new T.SphereGeometry(8,8,6),steel,bed,0,34,-26);}
- const yardBatch=batchRigidModel(yard);batches.push(yardBatch);let lastRevision=-1;
+ const yardBatch=batchRigidModel(yard);batches.push(yardBatch);let lastRevision=-1,lastStage=-1;
  function update(u,world,time=0){root.visible=!world.cave&&!world.interior;if(!root.visible)return;
-  const changed=lastRevision!==S.revision;if(changed)lastRevision=S.revision;
+  const east=typeof ExoEast==='undefined'?null:ExoEast.story,stage=east?.stage||0;
+  const changed=lastRevision!==S.revision||stage!==lastStage;
+  if(changed){lastStage=stage;vehicle.visible=stage<2;airLamp.visible=stage>0;orbitLamp.visible=east?.choice==='orbit';vehicle.rotation.y=stage===1?.25:0;}if(changed)lastRevision=S.revision;
   for(const t of towers){const visible=Math.hypot(u.x-S.sites[t.id].x,u.y-S.sites[t.id].y)<2300,justVisible=visible&&!t.root.visible;t.root.visible=visible;if(visible&&(changed||justVisible)){t.crown.visible=S.calibrated(t.id);const k=S.sites[t.id].cargo,taken=k&&(S.installed(k)||S.state.carrying.includes(k));t.lid.rotation.x=taken?-1.9:0;t.supply.visible=!!k&&!taken;t.root.updateMatrixWorld(true);t.b.sync();}}
   yard.visible=Math.hypot(u.x-4240,u.y-6535)<1500;if(!yard.visible)return;
   const fixed=S.installed('filter');cover.position.x=fixed?-37:0;cover.rotation.z=fixed?-.7:.08;fan.rotation.z=fixed?time*5:Math.sin(time*6)*.06;windTies.visible=fixed;windTies.rotation.x=fixed?-.5+Math.sin(time*3)*.14:0;doorLamp.visible=fixed;plants.visible=S.installed('valve');sleeping.visible=S.installed('berths');yard.updateMatrixWorld(true);yardBatch.sync();
